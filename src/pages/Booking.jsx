@@ -49,7 +49,7 @@ export default function Booking({ store, t, shift, choice, setChoice, free, onBo
   };
   const valid = trip && trip.km >= 0.1 && trip.km <= 50;
   const price = valid && fare(trip.km, shift, store.data.rates);
-  const { rate, fee } = store.data.rates;
+  const { rate } = store.data.rates;
   const night = valid ? price - fare(trip.km, "day", store.data.rates) : 0;
   const drivers = (store.nearby ? store.nearby[shift] : nearby(store.data, shift, online)) || [];
 
@@ -90,9 +90,9 @@ export default function Booking({ store, t, shift, choice, setChoice, free, onBo
       {valid && (
         <>
           <h2>₹{price}</h2>
-          <p>{t("Distance fare")}: {trip.km} km × ₹{rate} = ₹{price - night - fee}<br />
+          <p>{t("Distance fare")}: {trip.km} km × ₹{rate} = ₹{price - night}<br />
             {shift === "night" ? `${t("Night charge")}: ₹${night}` : t("Day: no extra charge")}
-            {fee > 0 && <><br />{t("Government fee")}: ₹{fee}</>}<br />
+            <br />
             <span className="small">{t(trip.road ? "Road distance" : "Estimated distance")}</span></p>
         </>
       )}

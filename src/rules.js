@@ -8,7 +8,7 @@ export const otpLeft = r => Math.max(0, Math.ceil(((r.otpAt || 0) + OTP_LIFE - D
 
 export const isNight = (date = new Date()) => date.getHours() >= 22 || date.getHours() < 6;
 
-export const fare = (km, shift, r = RATES) => Math.round(km * r.rate * (shift === "night" ? r.night : 1)) + r.fee;
+export const fare = (km, shift, r = RATES) => Math.round(km * r.rate * (shift === "night" ? r.night : 1));
 
 // Local calendar date as YYYY-MM-DD, so a document stays valid for its whole last day
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

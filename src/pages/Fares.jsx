@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const LABELS = { rate: "Rupees per km", fee: "Government fee (rupees)", night: "Night multiplier" };
+const LABELS = { rate: "Rupees per km", night: "Night multiplier" };
 
 export default function Fares({ store, t }) {
   const [form, setForm] = useState(store.data.rates);
