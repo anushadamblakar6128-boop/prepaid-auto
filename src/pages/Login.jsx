@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { ROLES, check, register, login } from "../auth.js";
+import { today } from "../rules.js";
 
 const EMPTY = { name: "", phone: "", password: "", auto: "", licence: "", expiry: "" };
 const LABELS = { name: "Full name", phone: "Phone number", password: "Password (8 or more characters)", auto: "Auto number", licence: "Licence number", expiry: "Licence expiry" };
 
-export default function Login({ auth, store }) {
+export default function Login({ auth, store, t }) {
   const setup = !auth.users.some(u => u.role === "super");
   const [signup, setSignup] = useState(false);
   const [role, setRole] = useState("passenger");
@@ -20,7 +21,7 @@ export default function Login({ auth, store }) {
   const addDriverRecord = () => {
     const auto = form.auto.trim().toUpperCase(), licence = form.licence.trim().toUpperCase();
     if (!auto || !licence || !form.expiry) throw new Error("Enter auto number, licence number and expiry");
-    if (new Date(form.expiry) < new Date()) throw new Error("This licence has expired");
+    if (form.expiry < today()) throw new Error("This licence has expired");
     const { drivers } = store.data;
     const same = drivers.find(d => d.auto === auto && d.licence === licence);
     if (same && !auth.users.some(u => u.reg === same.reg)) return same.reg;
@@ -51,26 +52,26 @@ export default function Login({ auth, store }) {
 
   return (
     <section>
-      <h2>{setup ? "First-time setup: Super Administrator" : signup ? "Register" : "Log in"}</h2>
+      <h2>{t(setup ? "First-time setup: Super Administrator" : signup ? "Register" : "Log in")}</h2>
       <form onSubmit={submit}>
         {!setup && signup && (
-          <select aria-label="Account type" value={role} onChange={e => setRole(e.target.value)}>
-            <option value="passenger">{ROLES.passenger}</option>
-            <option value="driver">{ROLES.driver}</option>
+          <select aria-label={t("Account type")} value={role} onChange={e => setRole(e.target.value)}>
+            <option value="passenger">{t(ROLES.passenger)}</option>
+            <option value="driver">{t(ROLES.driver)}</option>
           </select>
         )}
         {fields.map(key => (
-          <label key={key} className="field">{LABELS[key]}
+          <label key={key} className="field">{t(LABELS[key])}
             <input type={key === "password" ? "password" : key === "expiry" ? "date" : "text"}
               value={form[key]} onChange={e => setForm({ ...form, [key]: e.target.value })} />
           </label>
         ))}
-        <button disabled={busy}>{setup ? "Create Super Administrator" : signup ? "Register" : "Log in"}</button>
+        <button disabled={busy}>{t(setup ? "Create Super Administrator" : signup ? "Register" : "Log in")}</button>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t(error)}</p>}
       {!setup && (
         <button type="button" className="plain" onClick={() => { setSignup(!signup); setError(""); }}>
-          {signup ? "I already have an account" : "New passenger or driver? Register"}
+          {t(signup ? "I already have an account" : "New passenger or driver? Register")}
         </button>
       )}
     </section>

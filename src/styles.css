@@ -19,3 +19,13 @@ nav button[aria-pressed=true]{background:#ffc81e;color:#14261c}
 
 .field{display:block;margin:8px 0 0}
 button.plain{background:none;color:#136b43;border:0;text-decoration:underline}
+
+.photos{display:flex;gap:8px;flex-wrap:wrap}
+.photos img{width:110px;height:110px;object-fit:cover;border-radius:10px}
+.sos{display:block;background:#c62828;color:#fff;text-align:center;font-weight:700;padding:12px;border-radius:8px;margin-top:8px}
+.bad{color:#b00020;font-weight:700}
+.warn{color:#8a5300;font-weight:700}
+.small{font-size:.85rem}
+.center{text-align:center;font-weight:700}
+.item{border-bottom:1px solid #cfdbd1;padding-bottom:8px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}

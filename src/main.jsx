@@ -1,14 +1,16 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./styles.css";
+import { translate, savedLang } from "./text.js";
 
 function Verify({ details }) {
+  const t = translate(savedLang());
   return (
     <main>
-      <h1>Ride verification</h1>
+      <h1>{t("Ride verification")}</h1>
       <section>
         <pre>{details}</pre>
-        <a href={"https://wa.me/?text=" + encodeURIComponent("Complaint\n" + details)}>Report a problem on WhatsApp</a>
+        <a href={"https://wa.me/?text=" + encodeURIComponent("Complaint\n" + details)}>{t("Report a problem on WhatsApp")}</a>
       </section>
     </main>
   );

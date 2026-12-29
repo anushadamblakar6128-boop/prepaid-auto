@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RATES } from "./rules.js";
+import { RATES, PLACES } from "./rules.js";
 
 const KEY = "prepaid-auto";
 
@@ -18,7 +18,9 @@ const seed = {
     driver(106, "Imran", true, true)
   ],
   rides: [],
-  rates: RATES
+  rates: RATES,
+  places: PLACES,
+  alerts: []
 };
 
 function load() {
@@ -28,7 +30,7 @@ function load() {
     const old = seed.drivers.map(d => ({ ...d, ...saved.drivers.find(x => x.reg === d.reg) }));
     const added = saved.drivers.filter(x => !seed.drivers.some(d => d.reg === x.reg));
     const drivers = [...old, ...added].map(d => ({ ...d, auto: d.auto.replace("AP 00 XX ", "KA 14 XX ") }));
-    return { ...saved, rates: saved.rates || RATES, drivers };
+    return { ...saved, rates: saved.rates || RATES, places: saved.places || PLACES, alerts: saved.alerts || [], drivers };
   } catch { return seed; }
 }
 
@@ -48,6 +50,9 @@ export function useStore() {
     data,
     addRide: r => setData(d => ({ ...d, rides: [...d.rides, r] })),
     addDriver: x => setData(d => ({ ...d, drivers: [...d.drivers, x] })),
+    setPlaces: places => setData(d => ({ ...d, places })),
+    addAlert: a => setData(d => ({ ...d, alerts: [...d.alerts, a] })),
+    setAlert: (id, change) => update("alerts", id, "id", change),
     setRates: rates => setData(d => ({ ...d, rates })),
     setRide: (id, change) => update("rides", id, "id", change),
     setDriver: (reg, change) => update("drivers", reg, "reg", change)

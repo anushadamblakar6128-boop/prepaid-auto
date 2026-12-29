@@ -5,8 +5,14 @@ export const isNight = (date = new Date()) => date.getHours() >= 22 || date.getH
 
 export const fare = (km, shift, r = RATES) => Math.round(km * r.rate * (shift === "night" ? r.night : 1)) + r.fee;
 
+// Local calendar date as YYYY-MM-DD, so a document stays valid for its whole last day
+export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const current = d => d.expiry >= today() && (!d.permitExpiry || d.permitExpiry >= today());
+
+export const complaintStatus = r => r.outcome || (r.challan ? "Challan requested" : r.inspected ? "Inspected" : "Waiting for inspection");
+
 export const findDriver = (data, shift, online) =>
-  data.drivers.find(d => online.includes(d.reg) && d.on && new Date(d.expiry) >= new Date() && (shift === "day" || d.night) &&
+  data.drivers.find(d => online.includes(d.reg) && d.on && current(d) && (shift === "day" || d.night) &&
     !data.rides.some(r => r.reg === d.reg && r.status !== "completed"));
 
 export function stats(data) {

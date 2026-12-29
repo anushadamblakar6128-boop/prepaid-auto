@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { PLACES, fare, findDriver, isNight } from "../rules.js";
+import { fare, findDriver, isNight } from "../rules.js";
+import { Photos, SOS, History } from "./Common.jsx";
 
 export default function Passenger({ store, t, user, auth }) {
   const [place, setPlace] = useState(0);
@@ -13,8 +14,11 @@ export default function Passenger({ store, t, user, auth }) {
   const [complaint, setComplaint] = useState("");
   const [method, setMethod] = useState("Cash");
   const [paid, setPaid] = useState(false);
-  const [name, km] = PLACES[place];
-  const ride = store.data.rides.findLast(r => r.phone === user.phone && !r.rating);
+  const { places } = store.data;
+  const [name, km] = places[place] || places[0];
+  const mine = store.data.rides.filter(r => r.phone === user.phone);
+  const ride = mine.findLast(r => !r.rating);
+  const driver = ride && store.data.drivers.find(d => d.reg === ride.reg);
   const online = auth.users.filter(u => u.role === "driver" && u.active).map(u => u.reg);
   const free = findDriver(store.data, shift, online);
   const price = fare(km, shift, store.data.rates);
@@ -37,28 +41,39 @@ export default function Passenger({ store, t, user, auth }) {
   };
 
   if (!ride) return (
+    <>
     <section>
       <select value={place} onChange={e => setPlace(+e.target.value)}>
-        {PLACES.map(([n, k], i) => <option key={n} value={i}>{n} ({k} km)</option>)}
+        {places.map(([n, k], i) => <option key={n} value={i}>{t(n)} ({k} km)</option>)}
       </select>
       <p>{t(shift)}</p>
       <h2>₹{price}</h2>
       <select value={method} onChange={e => setMethod(e.target.value)}>
-        <option>Cash</option><option>UPI</option>
+        <option value="Cash">{t("Cash")}</option><option value="UPI">UPI</option>
       </select>
       <label><input type="checkbox" checked={paid} onChange={e => setPaid(e.target.checked)} />{t("paid")}</label>
       <button disabled={!free || !paid} onClick={book}>{free ? t("book") : t("none")}</button>
+      <SOS store={store} t={t} user={user} />
     </section>
+    <History rides={mine} t={t} />
+    </>
   );
 
   return (
+    <>
     <section>
-      <div className="avatar">{ride.driver[0]}</div>
-      <pre>{text}</pre>
+      {driver?.photo || driver?.autoPhoto ? <Photos driver={driver} t={t} /> : <div className="avatar">{ride.driver[0]}</div>}
+      <pre>{`${t("Ride")} ${ride.id}
+${t("driver")}: ${ride.driver} (${ride.reg})
+${t("auto")}: ${ride.auto}
+${t("Destination")}: ${t(ride.to)}
+${t("Fare")}: ₹${ride.fare}
+${t("Paid by")}: ${t(ride.method || "Cash")}
+${t(ride.status)}`}</pre>
       <div className="qr"><QRCodeSVG value={"https://anushadamblakar6128-boop.github.io/prepaid-auto/#ride=" + encodeURIComponent(text)} size={240} /></div>
       <a href={"https://wa.me/?text=" + encodeURIComponent(text)} target="_blank" rel="noreferrer">{t("wa")}</a>
       <button onClick={shareLocation}>{t("location")}</button>
-      <p><a href="tel:112">SOS 112</a></p>
+      <SOS store={store} t={t} user={user} ride={ride} />
       {ride.status === "completed" && (
         <>
           <select value={rating} onChange={e => setRating(+e.target.value)}>
@@ -69,5 +84,7 @@ export default function Passenger({ store, t, user, auth }) {
         </>
       )}
     </section>
+    <History rides={mine} t={t} />
+    </>
   );
 }
