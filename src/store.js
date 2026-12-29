@@ -57,7 +57,7 @@ export function useStore() {
     addAlert: a => setData(d => ({ ...d, alerts: [...d.alerts, a] })),
     setAlert: (id, change) => update("alerts", id, "id", change),
     setRates: rates => setData(d => ({ ...d, rates })),
-    setRide: (id, change) => update("rides", id, "id", change.status === "started" ? { status: "started" } : change),
+    setRide: (id, change) => change.declined ? setData(d => ({ ...d, rides: d.rides.filter(r => r.id !== id) })) : update("rides", id, "id", change.status === "started" ? { status: "started" } : change),
     setDriver: (reg, change) => update("drivers", reg, "reg", change)
   };
 }

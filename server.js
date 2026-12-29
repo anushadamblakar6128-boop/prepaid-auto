@@ -92,10 +92,15 @@ const actions = {
     const at = me.role === "driver" && ride.reg === me.reg ? "atD" : me.role === "passenger" && ride.phone === me.phone ? "atP" : null;
     if (at && change[at]) {
       if (ride.status !== "completed" && isPoint(change[at])) ride[at] = change[at];
+    } else if (me.role === "driver" && ride.reg === me.reg && (change.accepted || change.declined)) {
+      need(ride.status === "booked" && !ride.accepted);
+      if (change.declined) db.rides.splice(db.rides.indexOf(ride), 1);
+      else Object.assign(ride, { accepted: true, otpAt: Date.now() });
     } else if (me.role === "driver" && ride.reg === me.reg && change.status) {
       const next = { booked: "started", started: "completed" }[ride.status];
       need(next && change.status === next);
       if (next === "started") {
+        need(ride.accepted, "Accept the ride first");
         need(ride.tries < 5, "Too many wrong OTPs. Contact the office.");
         need(otpLeft(ride) > 0, "OTP expired. Ask the passenger for the new one.");
         if (change.otp !== ride.otp) { ride.tries++; save(); need(false, "Wrong OTP"); }

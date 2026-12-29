@@ -82,7 +82,13 @@ export default function Driver({ store, t, user }) {
               {t("Passenger rating")}: {r.passengerStars || average(store.data.rides, "phone", r.phone, "driverRating") || t("New")}</p>
             <RideMap ride={r} t={t} blocked={blocked} />
             {r.a && <a href={`https://www.google.com/maps/dir/?api=1&destination=${(r.status === "booked" ? r.a : r.b).join(",")}`} target="_blank" rel="noreferrer">{t("Open directions")}</a>}
-            {r.status === "booked" ? (
+            {r.atP && <a href={"https://maps.google.com/?q=" + r.atP.join(",")} target="_blank" rel="noreferrer">{t("Open passenger location")}</a>}
+            {r.status === "booked" && !r.accepted ? (
+              <>
+                <button onClick={() => store.setRide(r.id, { accepted: true, otpAt: Date.now() })}>{t("Accept ride")}</button>
+                <button onClick={() => store.setRide(r.id, { declined: true })}>{t("Decline ride")}</button>
+              </>
+            ) : r.status === "booked" ? (
               <>
                 <input inputMode="numeric" maxLength="4" placeholder={t("OTP from passenger")} aria-label={t("OTP from passenger")} value={otp}
                   onChange={e => { setOtp(e.target.value); setWrong(""); }} />
