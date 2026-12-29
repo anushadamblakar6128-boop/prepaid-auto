@@ -1,5 +1,5 @@
 import { useState } from "react";
-<div className="qr"><QRCodeSVG value={"https://anushadamblakar6128-boop.github.io/prepaid-auto/#ride=" + encodeURIComponent(text)} size={240} /></div>
+import { QRCodeSVG } from "qrcode.react";
 import { PLACES, fare, findDriver } from "../rules.js";
 
 export default function Passenger({ store, t }) {
@@ -37,7 +37,7 @@ export default function Passenger({ store, t }) {
   return (
     <section>
       <pre>{text}</pre>
-      <div className="qr"><QRCodeSVG value={text} size={160} /></div>
+      <div className="qr"><QRCodeSVG value={"https://anushadamblakar6128-boop.github.io/prepaid-auto/#ride=" + encodeURIComponent(text)} size={240} /></div>
       <a href={"https://wa.me/?text=" + encodeURIComponent(text)} target="_blank" rel="noreferrer">{t("wa")}</a>
       {ride.status === "completed" && (
         <>
