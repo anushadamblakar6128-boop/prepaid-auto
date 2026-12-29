@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
+<div className="qr"><QRCodeSVG value={"https://anushadamblakar6128-boop.github.io/prepaid-auto/#ride=" + encodeURIComponent(text)} size={240} /></div>
 import { PLACES, fare, findDriver } from "../rules.js";
 
 export default function Passenger({ store, t }) {
