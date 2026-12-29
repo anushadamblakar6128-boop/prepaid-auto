@@ -3,7 +3,7 @@ import { fare, nearby } from "../rules.js";
 import { routeKm, search } from "../geo.js";
 import MapView from "./MapView.jsx";
 
-export default function Booking({ store, t, shift, free, onBook, online }) {
+export default function Booking({ store, t, shift, choice, setChoice, free, onBook, online }) {
   const [from, setFrom] = useState();
   const [to, setTo] = useState();
   const [picking, setPicking] = useState("from");
@@ -14,6 +14,7 @@ export default function Booking({ store, t, shift, free, onBook, online }) {
   const [trip, setTrip] = useState();
   const [method, setMethod] = useState("Cash");
   const [paid, setPaid] = useState(false);
+  const [accuracy, setAccuracy] = useState();
 
   useEffect(() => {
     setTrip();
@@ -34,7 +35,8 @@ export default function Booking({ store, t, shift, free, onBook, online }) {
     navigator.geolocation.getCurrentPosition(p => {
       const pos = [p.coords.latitude, p.coords.longitude];
       setFrom(pos); setFocus(pos); setPicking("to");
-    }, fail, { enableHighAccuracy: true, timeout: 10000 });
+      setAccuracy(Math.round(p.coords.accuracy));
+    }, fail, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   };
   const find = async e => {
     e.preventDefault();
@@ -58,6 +60,7 @@ export default function Booking({ store, t, shift, free, onBook, online }) {
         <button type="button" aria-pressed={picking === "to"} onClick={() => setPicking("to")}>{t("Set destination")}</button>
       </nav>
       <button type="button" onClick={locate}>{t("Use my exact location")}</button>
+      {accuracy && <p className="small">{t("Location accuracy in metres")}: {accuracy}. {t("If the pin is wrong, choose Set pickup and tap your exact spot.")}</p>}
       <form onSubmit={find}>
         <input placeholder={t("Search a place")} aria-label={t("Search a place")} value={query} onChange={e => setQuery(e.target.value)} />
         <button disabled={!query.trim()}>{t("Search")}</button>
@@ -72,7 +75,16 @@ export default function Booking({ store, t, shift, free, onBook, online }) {
         { pos: to?.pos, label: t("Destination"), color: "#c62828" },
         ...drivers.map((pos, i) => ({ pos, label: `${t("driver")} ${i + 1}`, color: "#8a5300" }))
       ]} />
+      <label className="field">{t("Ride time")}
+        <select value={choice} onChange={e => setChoice(e.target.value)}>
+          <option value="auto">{t("Automatic (by clock)")}</option>
+          <option value="day">{t("day")}</option>
+          <option value="night">{t("night")}</option>
+        </select>
+      </label>
       <p>{t(shift)}</p>
+      <p role="status">{t("Free drivers on the map")}: {drivers.length}</p>
+      {!free && <p role="alert">{t("A driver needs: Enabled by Staff 1, no unfinished ride, and Night pass for night rides.")}</p>}
       {from && to && !trip && <p>{t("Calculating distance")}</p>}
       {trip && !valid && <p role="alert">{t("Choose places between 0.1 and 50 km apart")}</p>}
       {valid && (
@@ -89,7 +101,7 @@ export default function Booking({ store, t, shift, free, onBook, online }) {
       </select>
       <label><input type="checkbox" checked={paid} onChange={e => setPaid(e.target.checked)} />{t("paid")}</label>
       <button disabled={!free || !paid || !valid} onClick={() => {
-        onBook({ a: from, b: to.pos, to: to.name || to.pos.map(n => n.toFixed(5)).join(", "), km: trip.km, fare: price, method });
+        onBook({ a: from, b: to.pos, to: to.name || to.pos.map(n => n.toFixed(5)).join(", "), km: trip.km, fare: price, method, shift });
         setPaid(false);
       }}>{free ? t("book") : t("none")}</button>
     </section>

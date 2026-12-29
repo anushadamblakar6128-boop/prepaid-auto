@@ -69,14 +69,14 @@ function login(body) {
 
 // Every change is checked here, so a browser cannot give itself another role's powers
 const actions = {
-  async book(me, { a, b, to, method }) {
+  async book(me, { a, b, to, method, shift: chosen }) {
     need(me.role === "passenger");
     need(isPoint(a) && isPoint(b), "Choose pickup and destination");
     const { km } = await routeKm(a, b);
     need(km >= 0.1 && km <= 50, "Choose places between 0.1 and 50 km apart");
     // Checked after the distance lookup, so two quick taps cannot book twice
     need(!db.rides.some(r => r.phone === me.phone && !r.rating), "Finish and rate your current ride first");
-    const shift = isNight() ? "night" : "day";
+    const shift = ["day", "night"].includes(chosen) ? chosen : isNight() ? "night" : "day";
     const driver = findDriver(db, shift, online(), a);
     need(driver, "No driver is free");
     db.rides.push({

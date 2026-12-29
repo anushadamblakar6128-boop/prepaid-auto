@@ -7,7 +7,9 @@ import { SERVER } from "../remote.js";
 import { Safety, Photos, SOS, History } from "./Common.jsx";
 
 export default function Passenger({ store, t, user, auth }) {
-  const [shift, setShift] = useState(() => (isNight() ? "night" : "day"));
+  const [clock, setShift] = useState(() => (isNight() ? "night" : "day"));
+  const [choice, setChoice] = useState("auto");
+  const shift = choice === "auto" ? clock : choice;
   useEffect(() => {
     const timer = setInterval(() => setShift(isNight() ? "night" : "day"), 10000);
     return () => clearInterval(timer);
@@ -54,7 +56,7 @@ export default function Passenger({ store, t, user, auth }) {
 
   if (!ride) return (
     <>
-      <Booking store={store} t={t} shift={shift} free={free} onBook={book} online={online} />
+      <Booking store={store} t={t} shift={shift} choice={choice} setChoice={setChoice} free={free} onBook={book} online={online} />
       <Safety t={t} />
       <SOS store={store} t={t} user={user} />
       <History rides={mine} t={t} />

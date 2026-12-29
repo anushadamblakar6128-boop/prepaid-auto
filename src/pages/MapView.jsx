@@ -23,7 +23,7 @@ export default function MapView({ markers = [], focus, onPick }) {
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, []);
-  useEffect(() => { if (focus) setCenter(focus); }, [focus?.[0], focus?.[1]]);
+  useEffect(() => { if (focus) { setCenter(focus); setZoom(17); } }, [focus?.[0], focus?.[1]]);
 
   const [cx, cy] = project(center, zoom);
   const left = cx - width / 2, top = cy - HEIGHT / 2;
