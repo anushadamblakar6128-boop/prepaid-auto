@@ -4,7 +4,7 @@ export const RATE = 40, GOVT_FEE = 2, NIGHT = 1.25;
 export const fare = (km, shift) => Math.round(km * RATE * (shift === "night" ? NIGHT : 1)) + GOVT_FEE;
 
 export const findDriver = (data, shift) =>
-  data.drivers.find(d => d.on && (shift === "day" || d.night) &&
+  data.drivers.find(d => d.on && new Date(d.expiry) >= new Date() && (shift === "day" || d.night) &&
     !data.rides.some(r => r.reg === d.reg && r.status !== "completed"));
 
 export function stats(data) {

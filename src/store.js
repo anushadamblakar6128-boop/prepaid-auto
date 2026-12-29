@@ -1,17 +1,32 @@
 import { useEffect, useState } from "react";
 
 const KEY = "prepaid-auto";
+
+const driver = (number, name, on, night) => ({
+  reg: "DRV-" + number, name, auto: "AP 00 XX " + (1000 + number),
+  licence: "DL-SAMPLE-" + number, expiry: "2028-12-31", on, night
+});
+
 const seed = {
   drivers: [
-    { reg: "DRV-101", name: "Ravi", auto: "AP 00 XX 1101", on: true, night: true },
-    { reg: "DRV-102", name: "Salma", auto: "AP 00 XX 1102", on: true, night: false },
-    { reg: "DRV-103", name: "Kiran", auto: "AP 00 XX 1103", on: false, night: false }
+    driver(101, "Ravi", true, true),
+    driver(102, "Salma", true, false),
+    driver(103, "Kiran", false, false),
+    driver(104, "Manju", true, true),
+    driver(105, "Lakshmi", true, false),
+    driver(106, "Imran", true, true)
   ],
   rides: []
 };
 
 function load() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || seed; } catch { return seed; }
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (!saved) return seed;
+    const old = seed.drivers.map(d => ({ ...d, ...saved.drivers.find(x => x.reg === d.reg) }));
+    const added = saved.drivers.filter(x => !seed.drivers.some(d => d.reg === x.reg));
+    return { ...saved, drivers: [...old, ...added] };
+  } catch { return seed; }
 }
 
 export function useStore() {
@@ -24,6 +39,7 @@ export function useStore() {
   return {
     data,
     addRide: r => setData(d => ({ ...d, rides: [...d.rides, r] })),
+    addDriver: x => setData(d => ({ ...d, drivers: [...d.drivers, x] })),
     setRide: (id, change) => update("rides", id, "id", change),
     setDriver: (reg, change) => update("drivers", reg, "reg", change)
   };
