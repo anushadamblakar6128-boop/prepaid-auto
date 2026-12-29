@@ -1,6 +1,8 @@
 export const PLACES = [["Bus stand", 3], ["Railway station", 5], ["City hospital", 7], ["College", 10]];
 export const RATES = { rate: 40, fee: 2, night: 1.25 };
 
+export const isNight = (date = new Date()) => date.getHours() >= 22 || date.getHours() < 6;
+
 export const fare = (km, shift, r = RATES) => Math.round(km * r.rate * (shift === "night" ? r.night : 1)) + r.fee;
 
 export const findDriver = (data, shift, online) =>

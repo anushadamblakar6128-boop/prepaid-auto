@@ -4,7 +4,7 @@ import { RATES } from "./rules.js";
 const KEY = "prepaid-auto";
 
 const driver = (number, name, on, night) => ({
-  reg: "DRV-" + number, name, auto: "AP 00 XX " + (1000 + number),
+  reg: "DRV-" + number, name, auto: "KA 14 XX " + (1000 + number),
   licence: "DL-SAMPLE-" + number, expiry: "2028-12-31", on, night
 });
 
@@ -27,7 +27,8 @@ function load() {
     if (!saved) return seed;
     const old = seed.drivers.map(d => ({ ...d, ...saved.drivers.find(x => x.reg === d.reg) }));
     const added = saved.drivers.filter(x => !seed.drivers.some(d => d.reg === x.reg));
-    return { ...saved, rates: saved.rates || RATES, drivers: [...old, ...added] };
+    const drivers = [...old, ...added].map(d => ({ ...d, auto: d.auto.replace("AP 00 XX ", "KA 14 XX ") }));
+    return { ...saved, rates: saved.rates || RATES, drivers };
   } catch { return seed; }
 }
 

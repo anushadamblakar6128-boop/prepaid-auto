@@ -1,5 +1,5 @@
 const T = {
-  title: ["Prepaid Auto", "ప్రీపెయిడ్ ఆటో", "प्रीपेड ऑटो"],
+  title: ["Smart Auto Shivamogga", "స్మార్ట్ ఆటో శివమొగ్గ", "स्मार्ट ऑटो शिवमोग्गा"],
   phone: ["Phone number", "ఫోన్ నంబర్", "फ़ोन नंबर"],
   otp: ["OTP (demo: 1234)", "OTP (డెమో: 1234)", "OTP (डेमो: 1234)"],
   login: ["Log in", "లాగిన్", "लॉगिन"],
@@ -30,7 +30,7 @@ const T = {
 };
 export const translate = lang => key => T[key][lang];
 const KN = {
-  title: "ಪ್ರೀಪೇಯ್ಡ್ ಆಟೋ", phone: "ಫೋನ್ ಸಂಖ್ಯೆ", otp: "OTP (ಡೆಮೊ: 1234)",
+  title: "ಸ್ಮಾರ್ಟ್ ಆಟೋ ಶಿವಮೊಗ್ಗ", phone: "ಫೋನ್ ಸಂಖ್ಯೆ", otp: "OTP (ಡೆಮೊ: 1234)",
   login: "ಲಾಗಿನ್", bad: "10 ಅಂಕೆಗಳು ಮತ್ತು OTP 1234 ನಮೂದಿಸಿ",
   passenger: "ಪ್ರಯಾಣಿಕ", driver: "ಚಾಲಕ", admin: "ನಿರ್ವಾಹಕ",
   day: "ಹಗಲು", night: "ರಾತ್ರಿ (10 pm ರಿಂದ 6 am)",

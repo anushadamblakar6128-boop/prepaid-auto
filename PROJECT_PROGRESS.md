@@ -13,8 +13,13 @@ Limits:
 - Role checks run in the browser and can be bypassed with developer tools
 - New screens are in English only
 
+## Phase 2: name, KA numbers, night check
+Done:
+- App renamed to Smart Auto Shivamogga
+- Sample auto numbers use KA 14
+- Night fare and night pass apply automatically from 10 pm to 6 am (device clock)
+
 ## Pending
-- App name and KA sample auto numbers
-- Real night-time check and driver/auto photos
+- Driver and auto photos
 - Translate new screens
 - Backend and database, signed QR, live tracking, real OTP and payment

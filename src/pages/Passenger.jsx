@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { PLACES, fare, findDriver } from "../rules.js";
+import { PLACES, fare, findDriver, isNight } from "../rules.js";
 
 export default function Passenger({ store, t, user, auth }) {
   const [place, setPlace] = useState(0);
-  const [shift, setShift] = useState("day");
+  const [shift, setShift] = useState(() => (isNight() ? "night" : "day"));
+  useEffect(() => {
+    const timer = setInterval(() => setShift(isNight() ? "night" : "day"), 10000);
+    return () => clearInterval(timer);
+  }, []);
   const [rating, setRating] = useState(5);
   const [complaint, setComplaint] = useState("");
   const [method, setMethod] = useState("Cash");
@@ -37,9 +41,7 @@ export default function Passenger({ store, t, user, auth }) {
       <select value={place} onChange={e => setPlace(+e.target.value)}>
         {PLACES.map(([n, k], i) => <option key={n} value={i}>{n} ({k} km)</option>)}
       </select>
-      <select value={shift} onChange={e => setShift(e.target.value)}>
-        <option value="day">{t("day")}</option><option value="night">{t("night")}</option>
-      </select>
+      <p>{t(shift)}</p>
       <h2>₹{price}</h2>
       <select value={method} onChange={e => setMethod(e.target.value)}>
         <option>Cash</option><option>UPI</option>
