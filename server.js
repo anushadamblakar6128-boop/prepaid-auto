@@ -205,7 +205,7 @@ function state(me) {
       return { ...r, ...stars };
     });
   const drivers = rider
-    ? db.drivers.filter(d => rides.some(r => r.reg === d.reg && !r.rating)).map(d => ({ reg: d.reg, name: d.name, auto: d.auto, photo: d.photo, autoPhoto: d.autoPhoto, verified: d.on && current(d) }))
+    ? db.drivers.filter(d => rides.some(r => r.reg === d.reg && !r.rating)).map(d => ({ reg: d.reg, name: d.name, auto: d.auto, photo: d.photo, autoPhoto: d.autoPhoto, licence: d.licence, expiry: d.expiry, verified: d.on && current(d) }))
     : driver ? db.drivers.filter(d => d.reg === me.reg) : me.role === "staff3" ? [] : db.drivers;
   const publicUser = ({ name, phone, role, reg, active }) => ({ name, phone, role, reg, active });
   return {

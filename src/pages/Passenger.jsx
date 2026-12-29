@@ -76,7 +76,9 @@ ${t("Paid by")}: ${t(ride.method || "Cash")}
 ${t(ride.status)}`}</pre>
       {ride.status === "booked" && ride.otp && <p className="otp">{t("Tell this OTP to your driver")}<b>{ride.otp}</b>{t("Seconds left")}: {left}<br />
         <a href={"https://wa.me/?text=" + encodeURIComponent(`Smart Auto OTP: ${ride.otp} (${ride.auto}). Valid for ${left} seconds.`)} target="_blank" rel="noreferrer">{t("Share OTP on WhatsApp")}</a></p>}
-      {verified && <p><strong>✓ {t("Verified driver")}</strong></p>}
+      {verified ? <p><strong>✓ {t("Verified driver")}</strong><br />{t("Licence number")}: {driver.licence}<br />{t("Licence expiry")}: {driver.expiry}<br />{t("Match the face and auto number before you get in.")}</p>
+        : driver && <p role="alert">{t("Driver is not verified. Do not take this ride.")}</p>}
+      {ride.atD && <a href={"https://maps.google.com/?q=" + ride.atD.join(",")} target="_blank" rel="noreferrer">{t("Open driver location")}</a>}
       <p>{t("Driver rating")}: {stars ? `${stars} ★` : t("New")}</p>
       <RideMap ride={ride} t={t} blocked={blocked} />
       <div className="qr"><QRCodeSVG value={SERVER ? `${window.location.origin}/#v=${ride.id}.${ride.sig}` : "https://anushadamblakar6128-boop.github.io/prepaid-auto/#ride=" + encodeURIComponent(text)} size={240} /></div>
