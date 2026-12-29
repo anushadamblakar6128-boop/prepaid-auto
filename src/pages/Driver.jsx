@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { shrink } from "../photo.js";
-import { current, average } from "../rules.js";
+import { current, average, otpLeft } from "../rules.js";
 import { useShare, RideMap } from "./Live.jsx";
 import { Safety, Photos, Expiry, SOS, History } from "./Common.jsx";
 
@@ -10,7 +10,7 @@ export default function Driver({ store, t, user }) {
   const mine = store.data.rides.filter(r => r.reg === user.reg);
   const active = mine.filter(r => r.status !== "completed");
   const [otp, setOtp] = useState("");
-  const [wrong, setWrong] = useState(false);
+  const [wrong, setWrong] = useState("");
   const blocked = useShare(store, active[0], "atD");
   const [sharing, setSharing] = useState(false);
   const [denied, setDenied] = useState(false);
@@ -46,7 +46,8 @@ export default function Driver({ store, t, user }) {
 
   // In server mode the OTP never reaches the driver's phone; the server checks it
   const start = r => {
-    if (r.otp && r.otp !== otp) return setWrong(true);
+    if (r.otp && !otpLeft(r)) return setWrong("OTP expired. Ask the passenger for the new one.");
+    if (r.otp && r.otp !== otp) return setWrong("Wrong OTP");
     store.setRide(r.id, { status: "started", otp });
     setOtp("");
   };
@@ -84,9 +85,9 @@ export default function Driver({ store, t, user }) {
             {r.status === "booked" ? (
               <>
                 <input inputMode="numeric" maxLength="4" placeholder={t("OTP from passenger")} aria-label={t("OTP from passenger")} value={otp}
-                  onChange={e => { setOtp(e.target.value); setWrong(false); }} />
+                  onChange={e => { setOtp(e.target.value); setWrong(""); }} />
                 <button disabled={otp.length !== 4} onClick={() => start(r)}>{t("start")}</button>
-                {wrong && <p role="alert">{t("Wrong OTP")}</p>}
+                {wrong && <p role="alert">{t(wrong)}</p>}
               </>
             ) : <button onClick={() => store.setRide(r.id, { status: "completed" })}>{t("finish")}</button>}
           </div>

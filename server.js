@@ -5,7 +5,7 @@ import { randomBytes, randomInt, scryptSync, createHmac, timingSafeEqual } from 
 import { networkInterfaces } from "node:os";
 import https from "node:https";
 import { join, normalize, extname, sep } from "node:path";
-import { PLACES, RATES, fare, findDriver, nearby, average, isNight, today, stats } from "./src/rules.js";
+import { PLACES, RATES, fare, findDriver, nearby, average, isNight, today, stats, current, otpLeft } from "./src/rules.js";
 import { routeKm, isPoint } from "./src/geo.js";
 
 const ROOT = import.meta.dirname, DIST = join(ROOT, "dist");
@@ -81,7 +81,7 @@ const actions = {
     need(driver, "No driver is free");
     db.rides.push({
       id: "R" + Date.now(), reg: driver.reg, driver: driver.name, auto: driver.auto, a, b, km, to: text(to, 120),
-      fare: fare(km, shift, db.rates), method: method === "UPI" ? "UPI" : "Cash", otp: String(randomInt(1000, 10000)), tries: 0,
+      fare: fare(km, shift, db.rates), method: method === "UPI" ? "UPI" : "Cash", otp: String(randomInt(1000, 10000)), otpAt: Date.now(), tries: 0,
       phone: me.phone, passenger: me.name, status: "booked"
     });
   },
@@ -97,6 +97,7 @@ const actions = {
       need(next && change.status === next);
       if (next === "started") {
         need(ride.tries < 5, "Too many wrong OTPs. Contact the office.");
+        need(otpLeft(ride) > 0, "OTP expired. Ask the passenger for the new one.");
         if (change.otp !== ride.otp) { ride.tries++; save(); need(false, "Wrong OTP"); }
       }
       ride.status = next;
@@ -188,18 +189,23 @@ function state(me) {
   const base = { hasSuper: db.users.some(u => u.role === "super"), stats: stats(db), rates: db.rates, places: db.places };
   if (!me) return { ...base, me: null, users: [], drivers: [], rides: [], alerts: [] };
   const rider = me.role === "passenger", driver = me.role === "driver", officer = ["police", "super"].includes(me.role);
+  // An OTP lasts one minute; the passenger's screen then receives a new one
+  if (rider) for (const r of db.rides) if (r.phone === me.phone && r.status === "booked" && !otpLeft(r)) {
+    Object.assign(r, { otp: String(randomInt(1000, 10000)), otpAt: Date.now() });
+    save();
+  }
   const rides = (rider ? db.rides.filter(r => r.phone === me.phone)
     : driver ? db.rides.filter(r => r.reg === me.reg)
     : officer ? db.rides : me.role === "staff3" ? db.rides.filter(r => r.complaint || r.driverNote) : [])
     .map(({ otp, tries, ...r }) => {
       const stars = { driverStars: average(db.rides, "reg", r.reg, "rating"), passengerStars: average(db.rides, "phone", r.phone, "driverRating") };
       // Neither side sees what the other wrote about them, only the average rating
-      if (rider) { const { driverRating, driverNote, ...own } = r; return { ...own, ...stars, otp, sig: sign(r) }; }
+      if (rider) { const { driverRating, driverNote, ...own } = r; return { ...own, ...stars, otp, otpLeft: otpLeft(r), sig: sign(r) }; }
       if (driver) { const { rating, complaint, note, inspected, challan, outcome, ...own } = r; return { ...own, ...stars, sig: sign(r) }; }
       return { ...r, ...stars };
     });
   const drivers = rider
-    ? db.drivers.filter(d => rides.some(r => r.reg === d.reg && !r.rating)).map(({ reg, name, auto, photo, autoPhoto }) => ({ reg, name, auto, photo, autoPhoto }))
+    ? db.drivers.filter(d => rides.some(r => r.reg === d.reg && !r.rating)).map(d => ({ reg: d.reg, name: d.name, auto: d.auto, photo: d.photo, autoPhoto: d.autoPhoto, verified: d.on && current(d) }))
     : driver ? db.drivers.filter(d => d.reg === me.reg) : me.role === "staff3" ? [] : db.drivers;
   const publicUser = ({ name, phone, role, reg, active }) => ({ name, phone, role, reg, active });
   return {

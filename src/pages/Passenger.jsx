@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { findDriver, isNight, average } from "../rules.js";
+import { findDriver, isNight, average, current, otpLeft } from "../rules.js";
 import Booking from "./Booking.jsx";
 import { useShare, RideMap } from "./Live.jsx";
 import { SERVER } from "../remote.js";
@@ -12,11 +12,23 @@ export default function Passenger({ store, t, user, auth }) {
     const timer = setInterval(() => setShift(isNight() ? "night" : "day"), 10000);
     return () => clearInterval(timer);
   }, []);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTick(n => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
   const [rating, setRating] = useState(5);
   const [complaint, setComplaint] = useState("");
   const mine = store.data.rides.filter(r => r.phone === user.phone);
   const ride = mine.findLast(r => !r.rating);
   const driver = ride && store.data.drivers.find(d => d.reg === ride.reg);
+  const newOtp = () => String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
+  const left = ride ? ride.otpLeft ?? otpLeft(ride) : 0;
+  const verified = driver && (driver.verified ?? (driver.on && current(driver)));
+  // The server renews the OTP itself; the browser-only copy renews it here
+  useEffect(() => {
+    if (!SERVER && ride?.status === "booked" && !left) store.setRide(ride.id, { otp: newOtp(), otpAt: Date.now() });
+  }, [ride?.id, ride?.status, left]);
   const blocked = useShare(store, ride, "atP");
   const online = auth.users.filter(u => u.role === "driver" && u.active).map(u => u.reg);
   const free = store.free ? store.free[shift] : findDriver(store.data, shift, online);
@@ -31,7 +43,7 @@ export default function Passenger({ store, t, user, auth }) {
     const near = store.free ? {} : findDriver(store.data, shift, online, trip.a);
     store.addRide({
     ...trip, id: "R" + Date.now(), reg: near.reg, driver: near.name, auto: near.auto,
-    otp: String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000)),
+    otp: newOtp(), otpAt: Date.now(),
     phone: user.phone, passenger: user.name, status: "booked"
     });
   };
@@ -60,7 +72,8 @@ ${t("Destination")}: ${t(ride.to)}
 ${t("Fare")}: ₹${ride.fare}
 ${t("Paid by")}: ${t(ride.method || "Cash")}
 ${t(ride.status)}`}</pre>
-      {ride.status === "booked" && ride.otp && <p className="otp">{t("Tell this OTP to your driver")}<b>{ride.otp}</b></p>}
+      {ride.status === "booked" && ride.otp && <p className="otp">{t("Tell this OTP to your driver")}<b>{ride.otp}</b>{t("Seconds left")}: {left}</p>}
+      {verified && <p><strong>✓ {t("Verified driver")}</strong></p>}
       <p>{t("Driver rating")}: {stars ? `${stars} ★` : t("New")}</p>
       <RideMap ride={ride} t={t} blocked={blocked} />
       <div className="qr"><QRCodeSVG value={SERVER ? `${window.location.origin}/#v=${ride.id}.${ride.sig}` : "https://anushadamblakar6128-boop.github.io/prepaid-auto/#ride=" + encodeURIComponent(text)} size={240} /></div>

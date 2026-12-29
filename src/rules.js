@@ -3,6 +3,9 @@ import { straightKm } from "./geo.js";
 export const PLACES = [["Bus stand", 3], ["Railway station", 5], ["City hospital", 7], ["College", 10]];
 export const RATES = { rate: 40, fee: 0, night: 1.25 };
 
+export const OTP_LIFE = 60000;
+export const otpLeft = r => Math.max(0, Math.ceil(((r.otpAt || 0) + OTP_LIFE - Date.now()) / 1000));
+
 export const isNight = (date = new Date()) => date.getHours() >= 22 || date.getHours() < 6;
 
 export const fare = (km, shift, r = RATES) => Math.round(km * r.rate * (shift === "night" ? r.night : 1)) + r.fee;
