@@ -1,0 +1,17 @@
+body{margin:0;background:#f3f6f1;color:#14261c;font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1,a{color:#136b43}
+section{background:#fff;border:1px solid #cfdbd1;border-radius:12px;padding:16px;margin:12px 0}
+input,select,textarea,button{font:inherit;box-sizing:border-box;width:100%;padding:10px;margin-top:8px;border-radius:8px;border:1px solid #cfdbd1}
+input[type=checkbox]{width:auto;margin-right:6px}
+label{margin-right:16px}
+button{background:#136b43;color:#fff;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5}
+nav{display:flex;gap:8px}
+nav button[aria-pressed=true]{background:#ffc81e;color:#14261c}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stats b{display:block;font-size:1.5rem}
+.qr{margin:12px 0}
+.tick{background:#ffc81e;overflow:hidden;white-space:nowrap;padding:8px 0;font-weight:700}
+.tick span{display:inline-block;padding-left:100%;animation:run 22s linear infinite}
+@keyframes run{to{transform:translateX(-100%)}}
