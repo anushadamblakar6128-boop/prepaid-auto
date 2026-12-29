@@ -11,7 +11,7 @@ export default function Accounts({ auth, t }) {
   const create = async e => {
     e.preventDefault();
     try {
-      await register(form);
+      await (auth.create || register)(form);
       setMessage(["Account created", ROLES[form.role]]);
       setForm(EMPTY);
       auth.refresh();

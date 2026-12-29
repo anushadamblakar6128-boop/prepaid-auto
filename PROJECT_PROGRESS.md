@@ -37,6 +37,21 @@ Done:
 ## Phase 7: languages
 - English, Telugu, Hindi, Kannada on app screens (needs review by native speakers)
 
-## Pending
-- Phase 8: backend and database shared between phones
-- Phase 9: signed QR, server-side security, final testing
+## Phase 8: backend on your own laptop (no API keys)
+- Run `npm run server`; phones on the same Wi-Fi share accounts and rides
+- Data is kept in server-data.json (never uploaded to GitHub)
+
+## Phase 9: security
+- Server checks every role and limits what each role receives
+- scrypt password hashes, login try limit, signed QR verification
+
+## Limits
+- Works while the laptop runs; the GitHub Pages link still keeps data per browser
+- Plain HTTP on local Wi-Fi: use made-up details; phone location sharing needs HTTPS
+- Payment is a demo; no OTP
+
+## Maps, fare by distance and ride OTP
+- OpenStreetMap pickup and destination, fare per km of road distance (estimate if the route service fails)
+- Passenger's 4-digit OTP is needed to start a ride
+- Live passenger and driver location during a ride; police see live rides
+- Server uses HTTPS when key.pem and cert.pem exist (needed for GPS on phones)

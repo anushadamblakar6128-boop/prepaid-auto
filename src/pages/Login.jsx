@@ -36,6 +36,8 @@ export default function Login({ auth, store, t }) {
     setError("");
     setBusy(true);
     try {
+      if (auth.submit) await auth.submit(creating, { ...form, role: setup ? "super" : role });
+      else {
       if (creating) {
         const problem = check(form);
         if (problem) throw new Error(problem);
@@ -44,6 +46,7 @@ export default function Login({ auth, store, t }) {
       }
       await login(form.phone, form.password);
       auth.refresh();
+      }
     } catch (err) {
       setError(err.message);
       setBusy(false);

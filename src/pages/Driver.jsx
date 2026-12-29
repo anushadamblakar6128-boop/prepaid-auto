@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { shrink } from "../photo.js";
 import { current } from "../rules.js";
+import { useShare, RideMap } from "./Live.jsx";
 import { Photos, Expiry, SOS, History } from "./Common.jsx";
 
 export default function Driver({ store, t, user }) {
@@ -8,6 +9,9 @@ export default function Driver({ store, t, user }) {
   const me = store.data.drivers.find(d => d.reg === user.reg);
   const mine = store.data.rides.filter(r => r.reg === user.reg);
   const active = mine.filter(r => r.status !== "completed");
+  const [otp, setOtp] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const blocked = useShare(store, active[0], "atD");
   if (!me) return <section><p>{t("Driver record not found. Contact Staff 1.")}</p></section>;
 
   const upload = key => async e => {
@@ -18,6 +22,13 @@ export default function Driver({ store, t, user }) {
       store.setDriver(me.reg, { [key]: await shrink(file), on: false });
       setError("");
     } catch (err) { setError(err.message); }
+  };
+
+  // In server mode the OTP never reaches the driver's phone; the server checks it
+  const start = r => {
+    if (r.otp && r.otp !== otp) return setWrong(true);
+    store.setRide(r.id, { status: "started", otp });
+    setOtp("");
   };
 
   return (
@@ -44,9 +55,16 @@ export default function Driver({ store, t, user }) {
         {active.map(r => (
           <div key={r.id}>
             <p>{r.passenger}: {t(r.to)}, ₹{r.fare}</p>
-            <button onClick={() => store.setRide(r.id, { status: r.status === "booked" ? "started" : "completed" })}>
-              {r.status === "booked" ? t("start") : t("finish")}
-            </button>
+            <RideMap ride={r} t={t} blocked={blocked} />
+            {r.a && <a href={`https://www.google.com/maps/dir/?api=1&destination=${(r.status === "booked" ? r.a : r.b).join(",")}`} target="_blank" rel="noreferrer">{t("Open directions")}</a>}
+            {r.status === "booked" ? (
+              <>
+                <input inputMode="numeric" maxLength="4" placeholder={t("OTP from passenger")} aria-label={t("OTP from passenger")} value={otp}
+                  onChange={e => { setOtp(e.target.value); setWrong(false); }} />
+                <button disabled={otp.length !== 4} onClick={() => start(r)}>{t("start")}</button>
+                {wrong && <p role="alert">{t("Wrong OTP")}</p>}
+              </>
+            ) : <button onClick={() => store.setRide(r.id, { status: "completed" })}>{t("finish")}</button>}
           </div>
         ))}
         <SOS store={store} t={t} user={user} ride={active[0]} />

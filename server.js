@@ -1,0 +1,256 @@
+// Smart Auto backend: runs on your own laptop. No API keys and no extra packages.
+import http from "node:http";
+import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
+import { randomBytes, randomInt, scryptSync, createHmac, timingSafeEqual } from "node:crypto";
+import { networkInterfaces } from "node:os";
+import https from "node:https";
+import { join, normalize, extname, sep } from "node:path";
+import { PLACES, RATES, fare, findDriver, isNight, today, stats } from "./src/rules.js";
+import { routeKm, isPoint } from "./src/geo.js";
+
+const ROOT = import.meta.dirname, DIST = join(ROOT, "dist");
+const FILE = process.env.DATA_FILE || join(ROOT, "server-data.json");
+const PORT = +process.env.PORT || 3000;
+const STAFF = ["police", "staff1", "staff2", "staff3"];
+
+const db = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8"))
+  : { secret: randomBytes(32).toString("hex"), users: [], drivers: [], rides: [], rates: RATES, places: PLACES, alerts: [] };
+const save = () => { writeFileSync(FILE + ".tmp", JSON.stringify(db)); renameSync(FILE + ".tmp", FILE); };
+const sessions = new Map(), failures = new Map();
+
+class Refused extends Error {}
+const need = (ok, message = "Not allowed") => { if (!ok) throw new Refused(message); };
+const text = (value, max = 80) => String(value ?? "").trim().slice(0, max);
+const hash = (password, salt) => scryptSync(password, salt, 32).toString("hex");
+const sign = ride => createHmac("sha256", db.secret).update([ride.id, ride.reg, ride.auto, ride.to, ride.fare].join("|")).digest("hex").slice(0, 32);
+const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const online = () => db.users.filter(u => u.role === "driver" && u.active).map(u => u.reg);
+
+function addDriver(body) {
+  const name = text(body.name), auto = text(body.auto, 20).toUpperCase(), licence = text(body.licence, 30).toUpperCase(), expiry = text(body.expiry, 10);
+  need(name && auto && licence && /^\d{4}-\d\d-\d\d$/.test(expiry), "Enter auto number, licence number and expiry");
+  need(expiry >= today(), "This licence has expired");
+  need(!db.drivers.some(d => d.auto === auto || d.licence === licence), "Auto or licence already registered");
+  const reg = "DRV-" + (101 + db.drivers.length);
+  db.drivers.push({ reg, name, auto, licence, expiry, on: false, night: false });
+  return reg;
+}
+
+function register(body, me) {
+  const setup = !db.users.some(u => u.role === "super");
+  const role = setup ? "super" : body.role;
+  need(setup || ["passenger", "driver"].includes(role) || (me?.role === "super" && STAFF.includes(role)));
+  const name = text(body.name), phone = text(body.phone, 10), password = String(body.password ?? "");
+  need(name, "Enter a name");
+  need(/^\d{10}$/.test(phone), "Enter a 10 digit phone number");
+  need(password.length >= 8 && password.length <= 100, "Password needs at least 8 characters");
+  need(!db.users.some(u => u.phone === phone), "This phone number is already registered");
+  const salt = randomBytes(16).toString("hex");
+  const reg = role === "driver" ? addDriver(body) : undefined;
+  db.users.push({ name, phone, role, reg, salt, hash: hash(password, salt), active: true });
+}
+
+function login(body) {
+  const phone = text(body.phone, 10), tries = failures.get(phone);
+  need(!tries || tries.count < 5 || Date.now() - tries.time > 60000, "Too many tries. Wait one minute.");
+  const user = db.users.find(u => u.phone === phone);
+  if (!user || !same(user.hash, hash(String(body.password ?? ""), user.salt))) {
+    failures.set(phone, { count: (tries && tries.count < 5 ? tries.count : 0) + 1, time: Date.now() });
+    need(false, "Wrong phone number or password");
+  }
+  need(user.active, "This account is disabled");
+  failures.delete(phone);
+  const token = randomBytes(32).toString("hex");
+  sessions.set(token, phone);
+  return { token };
+}
+
+// Every change is checked here, so a browser cannot give itself another role's powers
+const actions = {
+  async book(me, { a, b, to, method }) {
+    need(me.role === "passenger");
+    need(isPoint(a) && isPoint(b), "Choose pickup and destination");
+    const { km } = await routeKm(a, b);
+    need(km >= 0.1 && km <= 50, "Choose places between 0.1 and 50 km apart");
+    // Checked after the distance lookup, so two quick taps cannot book twice
+    need(!db.rides.some(r => r.phone === me.phone && !r.rating), "Finish and rate your current ride first");
+    const shift = isNight() ? "night" : "day";
+    const driver = findDriver(db, shift, online());
+    need(driver, "No driver is free");
+    db.rides.push({
+      id: "R" + Date.now(), reg: driver.reg, driver: driver.name, auto: driver.auto, a, b, km, to: text(to, 120),
+      fare: fare(km, shift, db.rates), method: method === "UPI" ? "UPI" : "Cash", otp: String(randomInt(1000, 10000)), tries: 0,
+      phone: me.phone, passenger: me.name, status: "booked"
+    });
+  },
+  ride(me, { id, change }) {
+    const ride = db.rides.find(r => r.id === id);
+    need(ride);
+    const officer = ["police", "super"].includes(me.role);
+    const at = me.role === "driver" && ride.reg === me.reg ? "atD" : me.role === "passenger" && ride.phone === me.phone ? "atP" : null;
+    if (at && change[at]) {
+      if (ride.status !== "completed" && isPoint(change[at])) ride[at] = change[at];
+    } else if (me.role === "driver" && ride.reg === me.reg) {
+      const next = { booked: "started", started: "completed" }[ride.status];
+      need(next && change.status === next);
+      if (next === "started") {
+        need(ride.tries < 5, "Too many wrong OTPs. Contact the office.");
+        if (change.otp !== ride.otp) { ride.tries++; save(); need(false, "Wrong OTP"); }
+      }
+      ride.status = next;
+      if (next === "completed") { delete ride.atP; delete ride.atD; }
+    } else if (me.role === "passenger" && ride.phone === me.phone) {
+      need(ride.status === "completed" && !ride.rating && [1, 2, 3, 4, 5].includes(change.rating));
+      Object.assign(ride, { rating: change.rating, complaint: text(change.complaint, 500) });
+    } else if (change.inspected && ["staff3", "super"].includes(me.role)) {
+      need(ride.complaint && !ride.outcome);
+      Object.assign(ride, { inspected: true, note: text(change.note, 500) });
+    } else if (change.challan && officer) {
+      need(ride.complaint && !ride.outcome);
+      ride.challan = true;
+    } else if (change.outcome && officer) {
+      need(ride.complaint && !ride.outcome && ["Challan issued", "Closed without challan"].includes(change.outcome));
+      need(change.outcome !== "Challan issued" || ride.challan);
+      ride.outcome = change.outcome;
+    } else need(false);
+  },
+  driver(me, { reg, change }) {
+    const driver = db.drivers.find(d => d.reg === reg);
+    need(driver);
+    for (const [key, value] of Object.entries(change)) {
+      const staff = role => [role, "super"].includes(me.role);
+      if (key === "photo" || key === "autoPhoto") {
+        need(me.role === "driver" && me.reg === reg && String(value).startsWith("data:image/jpeg;base64,") && value.length < 200000);
+        Object.assign(driver, { [key]: value, on: false });
+      } else if (key === "on") {
+        if (me.role === "driver" && me.reg === reg && value === false) continue;
+        need(staff("staff1") || me.role === "police");
+        driver.on = value === true;
+      } else if (key === "expiry") {
+        need(staff("staff1") && /^\d{4}-\d\d-\d\d$/.test(value));
+        driver.expiry = value;
+      } else if (key === "night") {
+        need(staff("staff2"));
+        driver.night = value === true;
+      } else if (key === "permit" || key === "permitExpiry") {
+        need(staff("staff2"));
+        driver[key] = text(value, 30);
+      } else need(false);
+    }
+  },
+  addDriver(me, { driver }) {
+    need(["staff1", "super"].includes(me.role));
+    addDriver(driver);
+  },
+  rates(me, { rates }) {
+    const { rate, fee, night } = rates;
+    need(["staff2", "super"].includes(me.role) && rate > 0 && fee >= 0 && night >= 1);
+    db.rates = { rate: +rate, fee: +fee, night: +night };
+  },
+  places(me, { places }) {
+    need(["staff2", "super"].includes(me.role) && Array.isArray(places) && places.length > 0 && places.length <= 100);
+    need(places.every(p => text(p[0], 60) && p[1] > 0));
+    db.places = places.map(p => [text(p[0], 60), +p[1]]);
+  },
+  alert(me, { alert }) {
+    need(["passenger", "driver"].includes(me.role));
+    const ride = db.rides.find(r => r.id === alert.ride && (r.phone === me.phone || r.reg === me.reg));
+    db.alerts.push({ id: text(alert.id, 30), by: me.name, phone: me.phone, ride: ride?.id, auto: ride?.auto, time: new Date().toLocaleString("en-IN") });
+    db.alerts = db.alerts.slice(-200);
+  },
+  alertChange(me, { id, change }) {
+    const alert = db.alerts.find(a => a.id === id);
+    need(alert);
+    if (change.at && alert.phone === me.phone) alert.at = text(change.at, 50);
+    else if (change.handled && ["police", "super"].includes(me.role)) alert.handled = true;
+    else need(false);
+  },
+  active(me, { phone, active }) {
+    need(me.role === "super");
+    const user = db.users.find(u => u.phone === phone);
+    need(user && user.role !== "super");
+    user.active = active === true;
+  }
+};
+
+// Each role receives only the information it needs
+function state(me) {
+  const base = { hasSuper: db.users.some(u => u.role === "super"), stats: stats(db), rates: db.rates, places: db.places };
+  if (!me) return { ...base, me: null, users: [], drivers: [], rides: [], alerts: [] };
+  const rider = me.role === "passenger", driver = me.role === "driver", officer = ["police", "super"].includes(me.role);
+  const rides = (rider ? db.rides.filter(r => r.phone === me.phone)
+    : driver ? db.rides.filter(r => r.reg === me.reg)
+    : officer ? db.rides : me.role === "staff3" ? db.rides.filter(r => r.complaint) : [])
+    .map(({ otp, tries, ...r }) => (rider ? { ...r, otp, sig: sign(r) } : driver ? { ...r, sig: sign(r) } : r));
+  const drivers = rider
+    ? db.drivers.filter(d => rides.some(r => r.reg === d.reg && !r.rating)).map(({ reg, name, auto, photo, autoPhoto }) => ({ reg, name, auto, photo, autoPhoto }))
+    : driver ? db.drivers.filter(d => d.reg === me.reg) : me.role === "staff3" ? [] : db.drivers;
+  const publicUser = ({ name, phone, role, reg, active }) => ({ name, phone, role, reg, active });
+  return {
+    ...base, me: publicUser(me), users: me.role === "super" ? db.users.map(publicUser) : [], drivers, rides,
+    alerts: officer ? db.alerts : [],
+    free: rider ? { day: !!findDriver(db, "day", online()), night: !!findDriver(db, "night", online()) } : undefined
+  };
+}
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
+
+// Phones only share GPS over HTTPS, so use a certificate if one has been made
+const tls = existsSync(join(ROOT, "key.pem")) && existsSync(join(ROOT, "cert.pem"))
+  ? { key: readFileSync(join(ROOT, "key.pem")), cert: readFileSync(join(ROOT, "cert.pem")) } : null;
+const scheme = tls ? "https" : "http";
+
+const handle = async (req, res) => {
+  const send = (status, body) => {
+    res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+    res.end(JSON.stringify(body));
+  };
+  try {
+    const url = new URL(req.url, "http://local");
+    const token = (req.headers.authorization || "").replace("Bearer ", "");
+    const me = db.users.find(u => u.active && u.phone === sessions.get(token));
+
+    if (req.method === "POST") {
+      need(req.headers["content-type"] === "application/json");
+      let raw = "";
+      for await (const chunk of req) { raw += chunk; need(raw.length < 300000, "That file is too large"); }
+      const body = JSON.parse(raw);
+      let result = {};
+      if (url.pathname === "/api/register") register(body, me);
+      else if (url.pathname === "/api/login") result = login(body);
+      else if (url.pathname === "/api/logout") sessions.delete(token);
+      else {
+        need(url.pathname === "/api/action" && Object.hasOwn(actions, body.type));
+        need(me, "Please log in again");
+        await actions[body.type](me, body);
+      }
+      save();
+      return send(200, result);
+    }
+    if (url.pathname === "/api/state") return send(200, state(me));
+    if (url.pathname === "/api/verify") {
+      const ride = db.rides.find(r => r.id === url.searchParams.get("id"));
+      if (!ride || !same(sign(ride), url.searchParams.get("sig") || "")) return send(200, { valid: false });
+      const { id, driver, reg, auto, to, fare: price, status } = ride;
+      return send(200, { valid: true, ride: { id, driver, reg, auto, to, fare: price, status } });
+    }
+
+    const path = join(DIST, normalize(url.pathname === "/" ? "index.html" : url.pathname));
+    if (!path.startsWith(DIST + sep) || !existsSync(path)) { res.writeHead(404); return res.end("Not found"); }
+    let body = readFileSync(path);
+    if (path.endsWith("index.html")) body = body.toString().replace("<head>", "<head><script>window.SERVER=true</script>");
+    res.writeHead(200, { "content-type": TYPES[extname(path)] || "application/octet-stream" });
+    res.end(body);
+  } catch (err) {
+    if (!(err instanceof Refused)) console.error(err.message);
+    send(400, { error: err instanceof Refused ? err.message : "Something went wrong" });
+  }
+};
+
+const server = tls ? https.createServer(tls, handle) : http.createServer(handle);
+server.listen(PORT, () => {
+  if (!existsSync(join(DIST, "index.html"))) console.log("Run 'npm run build' first.");
+  console.log(`\nSmart Auto is running. Keep this window open.\nOn this laptop:  ${scheme}://localhost:${PORT}`);
+  for (const list of Object.values(networkInterfaces()))
+    for (const n of list) if (n.family === "IPv4" && !n.internal) console.log(`On phones (same Wi-Fi):  ${scheme}://${n.address}:${PORT}`);
+});

@@ -24,7 +24,7 @@ export function SOS({ store, t, user, ride }) {
     const id = "S" + Date.now();
     store.addAlert({ id, by: user.name, phone: user.phone, ride: ride?.id, auto: ride?.auto, time: new Date().toLocaleString("en-IN") });
     navigator.geolocation?.getCurrentPosition(
-      p => store.setAlert(id, { at: `${p.coords.latitude},${p.coords.longitude}` }), () => {});
+      p => store.setAlert(id, { at: `${p.coords.latitude},${p.coords.longitude}` }), () => {}, { maximumAge: 60000, timeout: 10000 });
   };
   return (
     <>

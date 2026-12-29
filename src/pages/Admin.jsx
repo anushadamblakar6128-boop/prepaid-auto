@@ -1,7 +1,8 @@
 import { useState } from "react";
 import Accounts from "./Accounts.jsx";
 import Fares from "./Fares.jsx";
-import Places from "./Places.jsx";
+import MapView from "./MapView.jsx";
+import { pins } from "./Live.jsx";
 import { complaintStatus } from "../rules.js";
 import { Photos, Expiry } from "./Common.jsx";
 
@@ -37,6 +38,18 @@ export default function Admin({ store, t, auth, role }) {
       {can("accounts") && <Accounts auth={auth} t={t} />}
       {can("sos") && (
         <section>
+          <h2>{t("Live rides")}</h2>
+          {rides.filter(r => r.status !== "completed" && r.a).map(r => (
+            <div key={r.id} className="item">
+              <p>{r.passenger} ({r.phone}), {r.driver}, {r.auto}</p>
+              <MapView markers={pins(r, t)} />
+            </div>
+          ))}
+          {!rides.some(r => r.status !== "completed" && r.a) && <p>{t("No rides yet")}</p>}
+        </section>
+      )}
+      {can("sos") && (
+        <section>
           <h2>{t("SOS alerts")}</h2>
           {store.data.alerts.length === 0 && <p>{t("No alerts")}</p>}
           {[...store.data.alerts].reverse().map(a => (
@@ -49,7 +62,6 @@ export default function Admin({ store, t, auth, role }) {
         </section>
       )}
       {can("fares") && <Fares store={store} t={t} />}
-      {can("fares") && <Places store={store} t={t} />}
       {can("add") && (
         <section>
           <h2>{t("add")}</h2>

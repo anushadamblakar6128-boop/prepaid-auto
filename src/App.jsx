@@ -3,24 +3,27 @@ import { useStore } from "./store.js";
 import { stats } from "./rules.js";
 import { translate, savedLang } from "./text.js";
 import { useAuth, ROLES } from "./auth.js";
+import { SERVER, useRemoteStore, useRemoteAuth } from "./remote.js";
 import Login from "./pages/Login.jsx";
 import Passenger from "./pages/Passenger.jsx";
 import Driver from "./pages/Driver.jsx";
 import Admin from "./pages/Admin.jsx";
 
 const PAGES = { passenger: Passenger, driver: Driver };
+const useData = SERVER ? useRemoteStore : useStore;
+const useSession = SERVER ? useRemoteAuth : useAuth;
 
 export default function App() {
-  const store = useStore();
+  const store = useData();
   const [lang, setLang] = useState(savedLang);
   useEffect(() => {
     localStorage.setItem("sa-lang", lang);
     document.documentElement.lang = ["en", "te", "hi", "kn"][lang];
   }, [lang]);
-  const auth = useAuth();
+  const auth = useSession();
   const { user } = auth;
   const t = translate(lang);
-  const list = Object.entries(stats(store.data));
+  const list = Object.entries(store.stats || (SERVER ? {} : stats(store.data)));
   const Page = user && (PAGES[user.role] || Admin);
 
   return (
@@ -35,7 +38,7 @@ export default function App() {
           <option value="3">ಕನ್ನಡ</option>
         </select>
         <h1>{t("title")}</h1>
-        {!user ? <Login auth={auth} store={store} t={t} /> : (
+        {auth.loading ? <p>...</p> : !user ? <Login auth={auth} store={store} t={t} /> : (
           <>
             <p><b>{user.name}</b>, {t(ROLES[user.role])}</p>
             <button onClick={auth.logout}>{t("Log out")}</button>
