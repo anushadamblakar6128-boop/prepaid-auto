@@ -73,7 +73,7 @@ const actions = {
     need(me.role === "passenger");
     need(isPoint(a) && isPoint(b), "Choose pickup and destination");
     const { km } = await routeKm(a, b);
-    need(km >= 0.1 && km <= 50, "Choose places between 0.1 and 50 km apart");
+    need(km >= 0.1 && km <= 10, "Choose places between 0.1 and 10 km apart");
     // Checked after the distance lookup, so two quick taps cannot book twice
     need(!db.rides.some(r => r.phone === me.phone && !r.rating), "Finish and rate your current ride first");
     const shift = ["day", "night"].includes(chosen) ? chosen : isNight() ? "night" : "day";

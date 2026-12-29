@@ -47,7 +47,7 @@ export default function Booking({ store, t, shift, choice, setChoice, free, onBo
       if (!list.length) setMessage("Place not found. Tap the map instead.");
     } catch { setMessage("Search is not available. Tap the map instead."); }
   };
-  const valid = trip && trip.km >= 0.1 && trip.km <= 50;
+  const valid = trip && trip.km >= 0.1 && trip.km <= 10;
   const price = valid && fare(trip.km, shift, store.data.rates);
   const { rate } = store.data.rates;
   const night = valid ? price - fare(trip.km, "day", store.data.rates) : 0;
@@ -86,7 +86,7 @@ export default function Booking({ store, t, shift, choice, setChoice, free, onBo
       <p role="status">{t("Free drivers on the map")}: {drivers.length}</p>
       {!free && <p role="alert">{t("A driver needs: Enabled by Staff 1, no unfinished ride, and Night pass for night rides.")}</p>}
       {from && to && !trip && <p>{t("Calculating distance")}</p>}
-      {trip && !valid && <p role="alert">{t("Choose places between 0.1 and 50 km apart")}</p>}
+      {trip && !valid && <p role="alert">{t("Choose places between 0.1 and 10 km apart")}</p>}
       {valid && (
         <>
           <h2>₹{price}</h2>
