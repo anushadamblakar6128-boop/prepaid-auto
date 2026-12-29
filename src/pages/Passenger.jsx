@@ -72,7 +72,8 @@ ${t("Destination")}: ${t(ride.to)}
 ${t("Fare")}: ₹${ride.fare}
 ${t("Paid by")}: ${t(ride.method || "Cash")}
 ${t(ride.status)}`}</pre>
-      {ride.status === "booked" && ride.otp && <p className="otp">{t("Tell this OTP to your driver")}<b>{ride.otp}</b>{t("Seconds left")}: {left}</p>}
+      {ride.status === "booked" && ride.otp && <p className="otp">{t("Tell this OTP to your driver")}<b>{ride.otp}</b>{t("Seconds left")}: {left}<br />
+        <a href={"https://wa.me/?text=" + encodeURIComponent(`Smart Auto OTP: ${ride.otp} (${ride.auto}). Valid for ${left} seconds.`)} target="_blank" rel="noreferrer">{t("Share OTP on WhatsApp")}</a></p>}
       {verified && <p><strong>✓ {t("Verified driver")}</strong></p>}
       <p>{t("Driver rating")}: {stars ? `${stars} ★` : t("New")}</p>
       <RideMap ride={ride} t={t} blocked={blocked} />

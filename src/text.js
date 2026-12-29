@@ -97,6 +97,7 @@ const W = {
   "Verified driver": ["ధృవీకరించిన డ్రైవర్", "सत्यापित ड्राइवर", "ಪರಿಶೀಲಿಸಿದ ಚಾಲಕ"],
   "OTP expired. Ask the passenger for the new one.": ["OTP గడువు ముగిసింది. కొత్తది ప్రయాణికుడిని అడగండి.", "OTP की समय सीमा खत्म। यात्री से नया OTP पूछें।", "OTP ಅವಧಿ ಮುಗಿದಿದೆ. ಹೊಸದನ್ನು ಪ್ರಯಾಣಿಕರಿಂದ ಕೇಳಿ."],
   "Share this website on WhatsApp": ["ఈ వెబ్‌సైట్‌ను WhatsAppలో పంచుకోండి", "यह वेबसाइट WhatsApp पर भेजें", "ಈ ವೆಬ್‌ಸೈಟ್ ಅನ್ನು WhatsApp ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ"],
+  "Share OTP on WhatsApp": ["OTPని WhatsAppలో పంపండి", "OTP WhatsApp पर भेजें", "OTP ಅನ್ನು WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಿ"],
   "Wrong OTP": ["తప్పు OTP", "गलत OTP", "ತಪ್ಪು OTP"],
   "Open directions": ["దారి చూపించు", "रास्ता देखें", "ದಾರಿ ತೋರಿಸಿ"],
   "Live rides": ["ప్రస్తుత రైడ్‌లు", "चालू राइड", "ಚಾಲ್ತಿಯಲ್ಲಿರುವ ಸವಾರಿಗಳು"],

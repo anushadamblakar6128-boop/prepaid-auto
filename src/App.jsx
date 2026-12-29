@@ -25,10 +25,11 @@ export default function App() {
   const t = translate(lang);
   const list = Object.entries(store.stats || (SERVER ? {} : stats(store.data)));
   const Page = user && (PAGES[user.role] || Admin);
+  const office = user && !PAGES[user.role];
 
   return (
     <>
-      <div className="tick"><span>{list.map(([k, v]) => `${t(k)}: ${v}`).join("   |   ")}</span></div>
+      {office && <div className="tick"><span>{list.map(([k, v]) => `${t(k)}: ${v}`).join("   |   ")}</span></div>}
       <main>
         <p className="center">🛺 {t("Student prototype")}</p>
         <select value={lang} onChange={e => setLang(+e.target.value)}>
@@ -43,7 +44,7 @@ export default function App() {
             <p><b>{user.name}</b>, {t(ROLES[user.role])}</p>
             <button onClick={auth.logout}>{t("Log out")}</button>
             <Page key={user.phone} store={store} t={t} user={user} auth={auth} role={user.role} />
-            <section className="stats">{list.map(([k, v]) => <div key={k}>{t(k)}<b>{v}</b></div>)}</section>
+            {office && <section className="stats">{list.map(([k, v]) => <div key={k}>{t(k)}<b>{v}</b></div>)}</section>}
           </>
         )}
         <section><h2>{t("vh")}</h2><p>{t("vision")}</p></section>
