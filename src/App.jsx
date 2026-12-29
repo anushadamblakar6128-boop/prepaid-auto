@@ -48,6 +48,7 @@ export default function App() {
         )}
         <section><h2>{t("vh")}</h2><p>{t("vision")}</p></section>
         <section><h2>{t("ah")}</h2><p>{t("about")}</p></section>
+        <p className="center"><a href={"https://wa.me/?text=" + encodeURIComponent("Smart Auto Shivamogga: https://anushadamblakar6128-boop.github.io/prepaid-auto/")} target="_blank" rel="noreferrer">{t("Share this website on WhatsApp")}</a></p>
         <p className="center"><a href="tel:18000000000">{t("Helpline")} 1800-000-0000 ({t("sample")})</a></p>
       </main>
     </>
