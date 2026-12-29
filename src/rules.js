@@ -1,10 +1,10 @@
 export const PLACES = [["Bus stand", 3], ["Railway station", 5], ["City hospital", 7], ["College", 10]];
-export const RATE = 40, GOVT_FEE = 2, NIGHT = 1.25;
+export const RATES = { rate: 40, fee: 2, night: 1.25 };
 
-export const fare = (km, shift) => Math.round(km * RATE * (shift === "night" ? NIGHT : 1)) + GOVT_FEE;
+export const fare = (km, shift, r = RATES) => Math.round(km * r.rate * (shift === "night" ? r.night : 1)) + r.fee;
 
-export const findDriver = (data, shift) =>
-  data.drivers.find(d => d.on && new Date(d.expiry) >= new Date() && (shift === "day" || d.night) &&
+export const findDriver = (data, shift, online) =>
+  data.drivers.find(d => online.includes(d.reg) && d.on && new Date(d.expiry) >= new Date() && (shift === "day" || d.night) &&
     !data.rides.some(r => r.reg === d.reg && r.status !== "completed"));
 
 export function stats(data) {

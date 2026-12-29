@@ -2,24 +2,22 @@ import { useState } from "react";
 import { useStore } from "./store.js";
 import { stats } from "./rules.js";
 import { translate } from "./text.js";
+import { useAuth, ROLES } from "./auth.js";
+import Login from "./pages/Login.jsx";
 import Passenger from "./pages/Passenger.jsx";
 import Driver from "./pages/Driver.jsx";
 import Admin from "./pages/Admin.jsx";
 
-const PAGES = { passenger: Passenger, driver: Driver, admin: Admin };
+const PAGES = { passenger: Passenger, driver: Driver };
 
 export default function App() {
   const store = useStore();
   const [lang, setLang] = useState(0);
-  const [user, setUser] = useState(false);
-  const [page, setPage] = useState("passenger");
-  const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState("");
-  const [error, setError] = useState(false);
+  const auth = useAuth();
+  const { user } = auth;
   const t = translate(lang);
   const list = Object.entries(stats(store.data));
-  const Page = PAGES[page];
-  const login = () => (/^\d{10}$/.test(phone) && otp === "1234" ? setUser(true) : setError(true));
+  const Page = user && (PAGES[user.role] || Admin);
 
   return (
     <>
@@ -32,19 +30,11 @@ export default function App() {
           <option value="3">ಕನ್ನಡ</option>
         </select>
         <h1>{t("title")}</h1>
-        {!user ? (
-          <section>
-            <input placeholder={t("phone")} value={phone} maxLength="10" onChange={e => setPhone(e.target.value)} />
-            <input placeholder={t("otp")} value={otp} maxLength="4" onChange={e => setOtp(e.target.value)} />
-            <button onClick={login}>{t("login")}</button>
-            {error && <p role="alert">{t("bad")}</p>}
-          </section>
-        ) : (
+        {!user ? <Login auth={auth} store={store} /> : (
           <>
-            <nav>{Object.keys(PAGES).map(p => (
-              <button key={p} aria-pressed={p === page} onClick={() => setPage(p)}>{t(p)}</button>
-            ))}</nav>
-            <Page store={store} t={t} />
+            <p><b>{user.name}</b>, {ROLES[user.role]}</p>
+            <button onClick={auth.logout}>Log out</button>
+            <Page key={user.phone} store={store} t={t} user={user} auth={auth} role={user.role} />
             <section className="stats">{list.map(([k, v]) => <div key={k}>{t(k)}<b>{v}</b></div>)}</section>
           </>
         )}

@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 const USERS = "sa-users", SESSION = "sa-session";
 
 export const ROLES = {
@@ -6,28 +8,30 @@ export const ROLES = {
   staff3: "Staff 3: Complaints", super: "Super Administrator"
 };
 
-export const getUsers = () => JSON.parse(localStorage.getItem(USERS) || "[]");
+export const getUsers = () => {
+  try { return JSON.parse(localStorage.getItem(USERS)) || []; } catch { return []; }
+};
 const saveUsers = list => localStorage.setItem(USERS, JSON.stringify(list));
-
 const toHex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
 
 async function hash(password, salt) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256);
+  const encode = text => new TextEncoder().encode(text);
+  const key = await crypto.subtle.importKey("raw", encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: encode(salt), iterations: 100000 }, key, 256);
   return toHex(bits);
 }
 
-export function check(phone, password) {
+export function check({ name, phone, password }) {
+  if (!name.trim()) return "Enter a name";
   if (!/^\d{10}$/.test(phone)) return "Enter a 10 digit phone number";
   if (password.length < 8) return "Password needs at least 8 characters";
+  if (getUsers().some(u => u.phone === phone)) return "This phone number is already registered";
   return "";
 }
 
 export async function register({ name, phone, password, role, reg }) {
-  const error = !name.trim() ? "Enter a name" : check(phone, password);
+  const error = check({ name, phone, password });
   if (error) throw new Error(error);
-  if (getUsers().some(u => u.phone === phone)) throw new Error("This phone number is already registered");
   const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
   const user = { name: name.trim(), phone, role, reg, salt, hash: await hash(password, salt), active: true };
   saveUsers([...getUsers(), user]);
@@ -42,6 +46,19 @@ export async function login(phone, password) {
   return user;
 }
 
-export const currentUser = () => getUsers().find(u => u.active && u.phone === sessionStorage.getItem(SESSION));
-export const logout = () => sessionStorage.removeItem(SESSION);
-export const setActive = (phone, active) => saveUsers(getUsers().map(u => (u.phone === phone ? { ...u, active } : u)));
+export function useAuth() {
+  const [, setVersion] = useState(0);
+  const refresh = () => setVersion(v => v + 1);
+  useEffect(() => {
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, []);
+  const users = getUsers();
+  return {
+    users,
+    user: users.find(u => u.active && u.phone === sessionStorage.getItem(SESSION)),
+    refresh,
+    logout: () => { sessionStorage.removeItem(SESSION); refresh(); },
+    setActive: (phone, active) => { saveUsers(getUsers().map(u => (u.phone === phone ? { ...u, active } : u))); refresh(); }
+  };
+}

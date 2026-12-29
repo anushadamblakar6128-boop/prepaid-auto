@@ -2,7 +2,7 @@ import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { PLACES, fare, findDriver } from "../rules.js";
 
-export default function Passenger({ store, t }) {
+export default function Passenger({ store, t, user, auth }) {
   const [place, setPlace] = useState(0);
   const [shift, setShift] = useState("day");
   const [rating, setRating] = useState(5);
@@ -10,8 +10,10 @@ export default function Passenger({ store, t }) {
   const [method, setMethod] = useState("Cash");
   const [paid, setPaid] = useState(false);
   const [name, km] = PLACES[place];
-  const ride = store.data.rides.findLast(r => !r.rating);
-  const free = findDriver(store.data, shift);
+  const ride = store.data.rides.findLast(r => r.phone === user.phone && !r.rating);
+  const online = auth.users.filter(u => u.role === "driver" && u.active).map(u => u.reg);
+  const free = findDriver(store.data, shift, online);
+  const price = fare(km, shift, store.data.rates);
   const text = ride && `Ride ${ride.id}\nDriver: ${ride.driver} (${ride.reg})\nAuto: ${ride.auto}\nTo: ${ride.to}\nFare: ₹${ride.fare}\nPaid by: ${ride.method || "Cash"}`;
 
   const shareLocation = () => navigator.geolocation.getCurrentPosition(
@@ -22,7 +24,7 @@ export default function Passenger({ store, t }) {
     setPaid(false);
     store.addRide({
       id: "R" + Date.now(), reg: free.reg, driver: free.name, auto: free.auto,
-      to: name, fare: fare(km, shift), method, status: "booked"
+      to: name, fare: price, method, phone: user.phone, passenger: user.name, status: "booked"
     });
   };
   const rate = () => {
@@ -38,7 +40,7 @@ export default function Passenger({ store, t }) {
       <select value={shift} onChange={e => setShift(e.target.value)}>
         <option value="day">{t("day")}</option><option value="night">{t("night")}</option>
       </select>
-      <h2>₹{fare(km, shift)}</h2>
+      <h2>₹{price}</h2>
       <select value={method} onChange={e => setMethod(e.target.value)}>
         <option>Cash</option><option>UPI</option>
       </select>
