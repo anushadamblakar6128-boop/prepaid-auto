@@ -55,3 +55,9 @@ Done:
 - Passenger's 4-digit OTP is needed to start a ride
 - Live passenger and driver location during a ride; police see live rides
 - Server uses HTTPS when key.pem and cert.pem exist (needed for GPS on phones)
+
+## Safety, nearest driver and two-way ratings
+- Drivers can share location while waiting; the nearest free driver is chosen
+- Fare: ₹40 per km, no extra by day, 1.25 times from 10 pm to 6 am
+- Women's safety: send trip and location to a trusted contact, call 181, SOS 112
+- Passengers and drivers rate each other; drivers can report a problem

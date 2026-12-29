@@ -18,12 +18,15 @@ export function useShare(store, ride, field) {
     if (!id) return;
     if (!navigator.geolocation) return setBlocked(true);
     let sent = 0;
-    const watch = navigator.geolocation.watchPosition(p => {
+    const send = p => {
       setBlocked(false);
       if (Date.now() - sent < 8000) return;
       sent = Date.now();
       latest.current.setRide(id, { [field]: [p.coords.latitude, p.coords.longitude] });
-    }, () => setBlocked(true), { enableHighAccuracy: true });
+    };
+    // A still phone may not report again, so also ask for its last known position
+    navigator.geolocation.getCurrentPosition(send, () => {}, { maximumAge: 60000, timeout: 10000 });
+    const watch = navigator.geolocation.watchPosition(send, () => setBlocked(true), { enableHighAccuracy: true });
     return () => navigator.geolocation.clearWatch(watch);
   }, [id, field]);
   return blocked;

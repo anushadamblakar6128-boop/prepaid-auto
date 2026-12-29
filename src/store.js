@@ -19,6 +19,7 @@ const seed = {
   ],
   rides: [],
   rates: RATES,
+  fee0: true,
   places: PLACES,
   alerts: []
 };
@@ -30,7 +31,9 @@ function load() {
     const old = seed.drivers.map(d => ({ ...d, ...saved.drivers.find(x => x.reg === d.reg) }));
     const added = saved.drivers.filter(x => !seed.drivers.some(d => d.reg === x.reg));
     const drivers = [...old, ...added].map(d => ({ ...d, auto: d.auto.replace("AP 00 XX ", "KA 14 XX ") }));
-    return { ...saved, rates: saved.rates || RATES, places: saved.places || PLACES, alerts: saved.alerts || [], drivers };
+    const rates = saved.rates || RATES;
+    // Earlier versions added a ₹2 fee by default; remove it once
+    return { ...saved, fee0: true, rates: !saved.fee0 && rates.fee === 2 ? { ...rates, fee: 0 } : rates, places: saved.places || PLACES, alerts: saved.alerts || [], drivers };
   } catch { return seed; }
 }
 

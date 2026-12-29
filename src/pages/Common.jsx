@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { complaintStatus, today } from "../rules.js";
 
 export function Photos({ driver, t }) {
@@ -45,6 +46,27 @@ export function History({ rides, t }) {
           {r.complaint && <><br />{t("Complaint")}: {t(complaintStatus(r))}</>}
         </p>
       ))}
+    </section>
+  );
+}
+
+export function Safety({ t, details = "Smart Auto Shivamogga" }) {
+  const [phone, setPhone] = useState(() => localStorage.getItem("sa-trusted") || "");
+  const send = () => {
+    const open = where => window.location.assign(`https://wa.me/91${phone}?text=` + encodeURIComponent(details + where));
+    if (!navigator.geolocation) return open("");
+    navigator.geolocation.getCurrentPosition(
+      p => open(`\nhttps://maps.google.com/?q=${p.coords.latitude},${p.coords.longitude}`), () => open(""), { maximumAge: 60000, timeout: 10000 });
+  };
+  return (
+    <section>
+      <h2>{t("Women's safety")}</h2>
+      <label className="field">{t("Trusted contact number")}
+        <input inputMode="numeric" maxLength="10" value={phone}
+          onChange={e => { setPhone(e.target.value); localStorage.setItem("sa-trusted", e.target.value); }} />
+      </label>
+      <button type="button" disabled={!/^\d{10}$/.test(phone)} onClick={send}>{t("Send my trip and location")}</button>
+      <a className="sos" href="tel:181">{t("Women helpline: call 181")}</a>
     </section>
   );
 }

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { findDriver, isNight } from "../rules.js";
+import { findDriver, isNight, average } from "../rules.js";
 import Booking from "./Booking.jsx";
 import { useShare, RideMap } from "./Live.jsx";
 import { SERVER } from "../remote.js";
-import { Photos, SOS, History } from "./Common.jsx";
+import { Safety, Photos, SOS, History } from "./Common.jsx";
 
 export default function Passenger({ store, t, user, auth }) {
   const [shift, setShift] = useState(() => (isNight() ? "night" : "day"));
@@ -20,17 +20,21 @@ export default function Passenger({ store, t, user, auth }) {
   const blocked = useShare(store, ride, "atP");
   const online = auth.users.filter(u => u.role === "driver" && u.active).map(u => u.reg);
   const free = store.free ? store.free[shift] : findDriver(store.data, shift, online);
+  const stars = ride && (ride.driverStars || average(store.data.rides, "reg", ride.reg, "rating"));
   const text = ride && `Ride ${ride.id}\nDriver: ${ride.driver} (${ride.reg})\nAuto: ${ride.auto}\nTo: ${ride.to}\nFare: ₹${ride.fare}\nPaid by: ${ride.method || "Cash"}`;
 
   const shareLocation = () => navigator.geolocation.getCurrentPosition(
     p => window.location.assign("https://wa.me/?text=" + encodeURIComponent(`${text}\nMy location: https://maps.google.com/?q=${p.coords.latitude},${p.coords.longitude}`)),
     () => alert(t("noloc"))
   );
-  const book = trip => store.addRide({
-    ...trip, id: "R" + Date.now(), reg: free.reg, driver: free.name, auto: free.auto,
+  const book = trip => {
+    const near = store.free ? {} : findDriver(store.data, shift, online, trip.a);
+    store.addRide({
+    ...trip, id: "R" + Date.now(), reg: near.reg, driver: near.name, auto: near.auto,
     otp: String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000)),
     phone: user.phone, passenger: user.name, status: "booked"
-  });
+    });
+  };
   const rate = () => {
     store.setRide(ride.id, { rating, complaint });
     setComplaint("");
@@ -38,7 +42,8 @@ export default function Passenger({ store, t, user, auth }) {
 
   if (!ride) return (
     <>
-      <Booking store={store} t={t} shift={shift} free={free} onBook={book} />
+      <Booking store={store} t={t} shift={shift} free={free} onBook={book} online={online} />
+      <Safety t={t} />
       <SOS store={store} t={t} user={user} />
       <History rides={mine} t={t} />
     </>
@@ -56,6 +61,7 @@ ${t("Fare")}: ₹${ride.fare}
 ${t("Paid by")}: ${t(ride.method || "Cash")}
 ${t(ride.status)}`}</pre>
       {ride.status === "booked" && ride.otp && <p className="otp">{t("Tell this OTP to your driver")}<b>{ride.otp}</b></p>}
+      <p>{t("Driver rating")}: {stars ? `${stars} ★` : t("New")}</p>
       <RideMap ride={ride} t={t} blocked={blocked} />
       <div className="qr"><QRCodeSVG value={SERVER ? `${window.location.origin}/#v=${ride.id}.${ride.sig}` : "https://anushadamblakar6128-boop.github.io/prepaid-auto/#ride=" + encodeURIComponent(text)} size={240} /></div>
       <a href={"https://wa.me/?text=" + encodeURIComponent(text)} target="_blank" rel="noreferrer">{t("wa")}</a>
@@ -71,6 +77,7 @@ ${t(ride.status)}`}</pre>
         </>
       )}
     </section>
+    <Safety t={t} details={text} />
     <History rides={mine} t={t} />
     </>
   );

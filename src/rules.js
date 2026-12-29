@@ -1,5 +1,7 @@
+import { straightKm } from "./geo.js";
+
 export const PLACES = [["Bus stand", 3], ["Railway station", 5], ["City hospital", 7], ["College", 10]];
-export const RATES = { rate: 40, fee: 2, night: 1.25 };
+export const RATES = { rate: 40, fee: 0, night: 1.25 };
 
 export const isNight = (date = new Date()) => date.getHours() >= 22 || date.getHours() < 6;
 
@@ -11,9 +13,26 @@ export const current = d => d.expiry >= today() && (!d.permitExpiry || d.permitE
 
 export const complaintStatus = r => r.outcome || (r.challan ? "Challan requested" : r.inspected ? "Inspected" : "Waiting for inspection");
 
-export const findDriver = (data, shift, online) =>
-  data.drivers.find(d => online.includes(d.reg) && d.on && current(d) && (shift === "day" || d.night) &&
+export const freeDrivers = (data, shift, online) =>
+  data.drivers.filter(d => online.includes(d.reg) && d.on && current(d) && (shift === "day" || d.night) &&
     !data.rides.some(r => r.reg === d.reg && r.status !== "completed"));
+
+// A position older than 30 minutes is not trusted
+export const position = d => (d.loc && Date.now() - d.locAt < 1800000 ? d.loc : null);
+
+// The nearest free driver to the pickup; drivers not sharing a location come last
+export function findDriver(data, shift, online, from) {
+  const away = d => (from && position(d) ? straightKm(from, position(d)) : Infinity);
+  return freeDrivers(data, shift, online).sort((x, y) => (away(x) === away(y) ? 0 : away(x) - away(y)))[0];
+}
+
+export const nearby = (data, shift, online) =>
+  freeDrivers(data, shift, online).map(position).filter(Boolean).map(p => p.map(n => Math.round(n * 1000) / 1000));
+
+export function average(rides, key, value, field) {
+  const list = rides.filter(r => r[key] === value && r[field]);
+  return list.length ? (list.reduce((s, r) => s + r[field], 0) / list.length).toFixed(1) : null;
+}
 
 export function stats(data) {
   const done = data.rides.filter(r => r.status === "completed");

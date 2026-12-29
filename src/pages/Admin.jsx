@@ -23,7 +23,7 @@ export default function Admin({ store, t, auth, role }) {
   const taken = drivers.some(d => d.auto === form.auto.trim().toUpperCase() || d.licence === form.licence.trim().toUpperCase());
   const ready = Object.values(form).every(v => v.trim()) && !taken;
   const toggles = [can("verify") && ["on", "enabled"], can("permits") && ["night", "pass"]].filter(Boolean);
-  const complaints = rides.filter(r => r.complaint);
+  const complaints = rides.filter(r => r.complaint || r.driverNote);
 
   const add = () => {
     store.addDriver({
@@ -113,16 +113,17 @@ export default function Admin({ store, t, auth, role }) {
           {complaints.length === 0 && <p>{t("No complaints")}</p>}
           {complaints.map(r => (
             <div key={r.id} className="item">
-              <p>{r.id}, {r.reg}, {r.auto}: {r.complaint}<br /><b>{t(complaintStatus(r))}</b>
+              <p>{r.id}, {r.reg}, {r.auto}: {r.complaint}
+                {r.driverNote && <><br />{t("Driver report")} ({r.passenger}, {r.phone}): {r.driverNote}</>}<br />{r.complaint && <b>{t(complaintStatus(r))}</b>}
                 {r.note && <><br />{t("Inspection note")}: {r.note}</>}</p>
-              {can("inspect") && !r.inspected && !r.outcome && (
+              {can("inspect") && r.complaint && !r.inspected && !r.outcome && (
                 <>
                   <input placeholder={t("Inspection note")} aria-label={t("Inspection note")} value={notes[r.id] || ""}
                     onChange={e => setNotes({ ...notes, [r.id]: e.target.value })} />
                   <button onClick={() => store.setRide(r.id, { inspected: true, note: (notes[r.id] || "").trim() })}>{t("Mark inspected")}</button>
                 </>
               )}
-              {can("challan") && !r.outcome && (
+              {can("challan") && r.complaint && !r.outcome && (
                 <>
                   {!r.challan && <button onClick={() => store.setRide(r.id, { challan: true })}>{t("challan")}</button>}
                   {r.challan && <button onClick={() => store.setRide(r.id, { outcome: "Challan issued" })}>{t("Mark challan issued")}</button>}

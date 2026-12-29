@@ -5,7 +5,7 @@ import { randomBytes, randomInt, scryptSync, createHmac, timingSafeEqual } from 
 import { networkInterfaces } from "node:os";
 import https from "node:https";
 import { join, normalize, extname, sep } from "node:path";
-import { PLACES, RATES, fare, findDriver, isNight, today, stats } from "./src/rules.js";
+import { PLACES, RATES, fare, findDriver, nearby, average, isNight, today, stats } from "./src/rules.js";
 import { routeKm, isPoint } from "./src/geo.js";
 
 const ROOT = import.meta.dirname, DIST = join(ROOT, "dist");
@@ -14,7 +14,9 @@ const PORT = +process.env.PORT || 3000;
 const STAFF = ["police", "staff1", "staff2", "staff3"];
 
 const db = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8"))
-  : { secret: randomBytes(32).toString("hex"), users: [], drivers: [], rides: [], rates: RATES, places: PLACES, alerts: [] };
+  : { secret: randomBytes(32).toString("hex"), users: [], drivers: [], rides: [], rates: RATES, fee0: true, places: PLACES, alerts: [] };
+// Earlier versions added a ₹2 fee by default; remove it once
+if (!db.fee0) { if (db.rates.fee === 2) db.rates.fee = 0; db.fee0 = true; }
 const save = () => { writeFileSync(FILE + ".tmp", JSON.stringify(db)); renameSync(FILE + ".tmp", FILE); };
 const sessions = new Map(), failures = new Map();
 
@@ -75,7 +77,7 @@ const actions = {
     // Checked after the distance lookup, so two quick taps cannot book twice
     need(!db.rides.some(r => r.phone === me.phone && !r.rating), "Finish and rate your current ride first");
     const shift = isNight() ? "night" : "day";
-    const driver = findDriver(db, shift, online());
+    const driver = findDriver(db, shift, online(), a);
     need(driver, "No driver is free");
     db.rides.push({
       id: "R" + Date.now(), reg: driver.reg, driver: driver.name, auto: driver.auto, a, b, km, to: text(to, 120),
@@ -90,7 +92,7 @@ const actions = {
     const at = me.role === "driver" && ride.reg === me.reg ? "atD" : me.role === "passenger" && ride.phone === me.phone ? "atP" : null;
     if (at && change[at]) {
       if (ride.status !== "completed" && isPoint(change[at])) ride[at] = change[at];
-    } else if (me.role === "driver" && ride.reg === me.reg) {
+    } else if (me.role === "driver" && ride.reg === me.reg && change.status) {
       const next = { booked: "started", started: "completed" }[ride.status];
       need(next && change.status === next);
       if (next === "started") {
@@ -99,6 +101,9 @@ const actions = {
       }
       ride.status = next;
       if (next === "completed") { delete ride.atP; delete ride.atD; }
+    } else if (me.role === "driver" && ride.reg === me.reg && change.driverRating) {
+      need(ride.status === "completed" && !ride.driverRating && [1, 2, 3, 4, 5].includes(change.driverRating));
+      Object.assign(ride, { driverRating: change.driverRating, driverNote: text(change.driverNote, 500) });
     } else if (me.role === "passenger" && ride.phone === me.phone) {
       need(ride.status === "completed" && !ride.rating && [1, 2, 3, 4, 5].includes(change.rating));
       Object.assign(ride, { rating: change.rating, complaint: text(change.complaint, 500) });
@@ -122,6 +127,11 @@ const actions = {
       if (key === "photo" || key === "autoPhoto") {
         need(me.role === "driver" && me.reg === reg && String(value).startsWith("data:image/jpeg;base64,") && value.length < 200000);
         Object.assign(driver, { [key]: value, on: false });
+      } else if (key === "loc") {
+        need(me.role === "driver" && me.reg === reg && isPoint(value));
+        Object.assign(driver, { loc: value, locAt: Date.now() });
+      } else if (key === "locAt") {
+        continue;
       } else if (key === "on") {
         if (me.role === "driver" && me.reg === reg && value === false) continue;
         need(staff("staff1") || me.role === "police");
@@ -180,8 +190,14 @@ function state(me) {
   const rider = me.role === "passenger", driver = me.role === "driver", officer = ["police", "super"].includes(me.role);
   const rides = (rider ? db.rides.filter(r => r.phone === me.phone)
     : driver ? db.rides.filter(r => r.reg === me.reg)
-    : officer ? db.rides : me.role === "staff3" ? db.rides.filter(r => r.complaint) : [])
-    .map(({ otp, tries, ...r }) => (rider ? { ...r, otp, sig: sign(r) } : driver ? { ...r, sig: sign(r) } : r));
+    : officer ? db.rides : me.role === "staff3" ? db.rides.filter(r => r.complaint || r.driverNote) : [])
+    .map(({ otp, tries, ...r }) => {
+      const stars = { driverStars: average(db.rides, "reg", r.reg, "rating"), passengerStars: average(db.rides, "phone", r.phone, "driverRating") };
+      // Neither side sees what the other wrote about them, only the average rating
+      if (rider) { const { driverRating, driverNote, ...own } = r; return { ...own, ...stars, otp, sig: sign(r) }; }
+      if (driver) { const { rating, complaint, note, inspected, challan, outcome, ...own } = r; return { ...own, ...stars, sig: sign(r) }; }
+      return { ...r, ...stars };
+    });
   const drivers = rider
     ? db.drivers.filter(d => rides.some(r => r.reg === d.reg && !r.rating)).map(({ reg, name, auto, photo, autoPhoto }) => ({ reg, name, auto, photo, autoPhoto }))
     : driver ? db.drivers.filter(d => d.reg === me.reg) : me.role === "staff3" ? [] : db.drivers;
@@ -189,7 +205,8 @@ function state(me) {
   return {
     ...base, me: publicUser(me), users: me.role === "super" ? db.users.map(publicUser) : [], drivers, rides,
     alerts: officer ? db.alerts : [],
-    free: rider ? { day: !!findDriver(db, "day", online()), night: !!findDriver(db, "night", online()) } : undefined
+    free: rider ? { day: !!findDriver(db, "day", online()), night: !!findDriver(db, "night", online()) } : undefined,
+    nearby: rider ? { day: nearby(db, "day", online()), night: nearby(db, "night", online()) } : undefined
   };
 }
 

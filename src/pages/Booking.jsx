@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { fare } from "../rules.js";
+import { fare, nearby } from "../rules.js";
 import { routeKm, search } from "../geo.js";
 import MapView from "./MapView.jsx";
 
-export default function Booking({ store, t, shift, free, onBook }) {
+export default function Booking({ store, t, shift, free, onBook, online }) {
   const [from, setFrom] = useState();
   const [to, setTo] = useState();
   const [picking, setPicking] = useState("from");
@@ -47,6 +47,9 @@ export default function Booking({ store, t, shift, free, onBook }) {
   };
   const valid = trip && trip.km >= 0.1 && trip.km <= 50;
   const price = valid && fare(trip.km, shift, store.data.rates);
+  const { rate, fee } = store.data.rates;
+  const night = valid ? price - fare(trip.km, "day", store.data.rates) : 0;
+  const drivers = (store.nearby ? store.nearby[shift] : nearby(store.data, shift, online)) || [];
 
   return (
     <section>
@@ -66,7 +69,8 @@ export default function Booking({ store, t, shift, free, onBook }) {
       <p className="small">{t("Tap the map to place the point")}</p>
       <MapView focus={focus} onPick={choose} markers={[
         { pos: from, label: t("Pickup"), color: "#136b43" },
-        { pos: to?.pos, label: t("Destination"), color: "#c62828" }
+        { pos: to?.pos, label: t("Destination"), color: "#c62828" },
+        ...drivers.map((pos, i) => ({ pos, label: `${t("driver")} ${i + 1}`, color: "#8a5300" }))
       ]} />
       <p>{t(shift)}</p>
       {from && to && !trip && <p>{t("Calculating distance")}</p>}
@@ -74,7 +78,9 @@ export default function Booking({ store, t, shift, free, onBook }) {
       {valid && (
         <>
           <h2>₹{price}</h2>
-          <p>{trip.km} km × ₹{store.data.rates.rate}{shift === "night" ? ` × ${store.data.rates.night}` : ""} + ₹{store.data.rates.fee}<br />
+          <p>{t("Distance fare")}: {trip.km} km × ₹{rate} = ₹{price - night - fee}<br />
+            {shift === "night" ? `${t("Night charge")}: ₹${night}` : t("Day: no extra charge")}
+            {fee > 0 && <><br />{t("Government fee")}: ₹{fee}</>}<br />
             <span className="small">{t(trip.road ? "Road distance" : "Estimated distance")}</span></p>
         </>
       )}

@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { shrink } from "../photo.js";
-import { current } from "../rules.js";
+import { current, average } from "../rules.js";
 import { useShare, RideMap } from "./Live.jsx";
-import { Photos, Expiry, SOS, History } from "./Common.jsx";
+import { Safety, Photos, Expiry, SOS, History } from "./Common.jsx";
 
 export default function Driver({ store, t, user }) {
   const [error, setError] = useState("");
@@ -12,6 +12,26 @@ export default function Driver({ store, t, user }) {
   const [otp, setOtp] = useState("");
   const [wrong, setWrong] = useState(false);
   const blocked = useShare(store, active[0], "atD");
+  const [sharing, setSharing] = useState(false);
+  const [denied, setDenied] = useState(false);
+  const [stars, setStars] = useState(5);
+  const [note, setNote] = useState("");
+  const latest = useRef(store);
+  latest.current = store;
+  const unrated = mine.findLast(r => r.status === "completed" && !r.driverRating);
+  const myStars = mine[0]?.driverStars || average(mine, "reg", user.reg, "rating");
+  // While waiting for a ride, share position so passengers get the nearest driver
+  useEffect(() => {
+    if (!sharing || !navigator.geolocation) return;
+    let sent = 0;
+    const watch = navigator.geolocation.watchPosition(p => {
+      setDenied(false);
+      if (Date.now() - sent < 8000) return;
+      sent = Date.now();
+      latest.current.setDriver(user.reg, { loc: [p.coords.latitude, p.coords.longitude], locAt: sent });
+    }, () => setDenied(true), { enableHighAccuracy: true });
+    return () => navigator.geolocation.clearWatch(watch);
+  }, [sharing, user.reg]);
   if (!me) return <section><p>{t("Driver record not found. Contact Staff 1.")}</p></section>;
 
   const upload = key => async e => {
@@ -42,6 +62,9 @@ export default function Driver({ store, t, user }) {
         <p role="status">{!current(me) ? t("A document has expired. Contact the office.") :
           me.on ? t("Verified: you can receive rides") : t("Waiting for document verification")}</p>
         <Photos driver={me} t={t} />
+        <p>{t("Your rating")}: {myStars ? `${myStars} ★` : t("New")}</p>
+        <label><input type="checkbox" checked={sharing} onChange={e => setSharing(e.target.checked)} />{t("Share my location to get rides")}</label>
+        {sharing && denied && <p role="alert">{t("Live location is off on this phone")}</p>}
         {active.length === 0 && [["photo", "Driver photo"], ["autoPhoto", "Auto photo"]].map(([key, label]) => (
           <label key={key} className="field">{t(label)}
             <input type="file" accept="image/*" onChange={upload(key)} />
@@ -54,7 +77,8 @@ export default function Driver({ store, t, user }) {
         {active.length === 0 && <p>{t("No rides yet")}</p>}
         {active.map(r => (
           <div key={r.id}>
-            <p>{r.passenger}: {t(r.to)}, ₹{r.fare}</p>
+            <p>{r.passenger}: {t(r.to)}, ₹{r.fare}<br />
+              {t("Passenger rating")}: {r.passengerStars || average(store.data.rides, "phone", r.phone, "driverRating") || t("New")}</p>
             <RideMap ride={r} t={t} blocked={blocked} />
             {r.a && <a href={`https://www.google.com/maps/dir/?api=1&destination=${(r.status === "booked" ? r.a : r.b).join(",")}`} target="_blank" rel="noreferrer">{t("Open directions")}</a>}
             {r.status === "booked" ? (
@@ -69,6 +93,17 @@ export default function Driver({ store, t, user }) {
         ))}
         <SOS store={store} t={t} user={user} ride={active[0]} />
       </section>
+      {unrated && (
+        <section>
+          <h2>{t("Rate your passenger")}: {unrated.passenger}</h2>
+          <select aria-label={t("Rate your passenger")} value={stars} onChange={e => setStars(+e.target.value)}>
+            {[5, 4, 3, 2, 1].map(n => <option key={n}>{n}</option>)}
+          </select>
+          <textarea placeholder={t("Report a problem (optional)")} value={note} onChange={e => setNote(e.target.value)} />
+          <button onClick={() => { store.setRide(unrated.id, { driverRating: stars, driverNote: note }); setNote(""); setStars(5); }}>{t("submit")}</button>
+        </section>
+      )}
+      <Safety t={t} details={active[0] ? `Ride ${active[0].id}\n${me.auto}` : me.auto} />
       <History rides={mine} t={t} />
     </>
   );
