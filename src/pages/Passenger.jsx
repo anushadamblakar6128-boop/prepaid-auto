@@ -1,48 +1,69 @@
 import { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { PLACES, fare, findDriver } from "../rules.js";
 
-const EMPTY = { name: "", auto: "", licence: "", expiry: "" };
+export default function Passenger({ store, t }) {
+  const [place, setPlace] = useState(0);
+  const [shift, setShift] = useState("day");
+  const [rating, setRating] = useState(5);
+  const [complaint, setComplaint] = useState("");
+  const [method, setMethod] = useState("Cash");
+  const [paid, setPaid] = useState(false);
+  const [name, km] = PLACES[place];
+  const ride = store.data.rides.findLast(r => !r.rating);
+  const free = findDriver(store.data, shift);
+  const text = ride && `Ride ${ride.id}\nDriver: ${ride.driver} (${ride.reg})\nAuto: ${ride.auto}\nTo: ${ride.to}\nFare: ₹${ride.fare}\nPaid by: ${ride.method || "Cash"}`;
 
-export default function Admin({ store, t }) {
-  const [form, setForm] = useState(EMPTY);
-  const { drivers, rides } = store.data;
-  const taken = drivers.some(d => d.auto === form.auto.trim().toUpperCase() || d.licence === form.licence.trim().toUpperCase());
-  const ready = Object.values(form).every(v => v.trim()) && !taken;
-
-  const add = () => {
-    store.addDriver({
-      reg: "DRV-" + (101 + drivers.length), name: form.name.trim(), auto: form.auto.trim().toUpperCase(),
-      licence: form.licence.trim().toUpperCase(), expiry: form.expiry, on: false, night: false
+  const shareLocation = () => navigator.geolocation.getCurrentPosition(
+    p => window.location.assign("https://wa.me/?text=" + encodeURIComponent(`${text}\nMy location: https://maps.google.com/?q=${p.coords.latitude},${p.coords.longitude}`)),
+    () => alert(t("noloc"))
+  );
+  const book = () => {
+    setPaid(false);
+    store.addRide({
+      id: "R" + Date.now(), reg: free.reg, driver: free.name, auto: free.auto,
+      to: name, fare: fare(km, shift), method, status: "booked"
     });
-    setForm(EMPTY);
   };
+  const rate = () => {
+    store.setRide(ride.id, { rating, complaint });
+    setComplaint("");
+  };
+
+  if (!ride) return (
+    <section>
+      <select value={place} onChange={e => setPlace(+e.target.value)}>
+        {PLACES.map(([n, k], i) => <option key={n} value={i}>{n} ({k} km)</option>)}
+      </select>
+      <select value={shift} onChange={e => setShift(e.target.value)}>
+        <option value="day">{t("day")}</option><option value="night">{t("night")}</option>
+      </select>
+      <h2>₹{fare(km, shift)}</h2>
+      <select value={method} onChange={e => setMethod(e.target.value)}>
+        <option>Cash</option><option>UPI</option>
+      </select>
+      <label><input type="checkbox" checked={paid} onChange={e => setPaid(e.target.checked)} />{t("paid")}</label>
+      <button disabled={!free || !paid} onClick={book}>{free ? t("book") : t("none")}</button>
+    </section>
+  );
 
   return (
     <section>
-      <h2>{t("add")}</h2>
-      {Object.keys(EMPTY).map(key => (
-        <input key={key} type={key === "expiry" ? "date" : "text"} placeholder={t(key)} aria-label={t(key)}
-          value={form[key]} onChange={e => setForm({ ...form, [key]: e.target.value })} />
-      ))}
-      <button disabled={!ready} onClick={add}>{t("add")}</button>
-      {taken && <p role="alert">{t("taken")}</p>}
-      <h2>{t("driver")}</h2>
-      {drivers.map(d => (
-        <div key={d.reg}>
-          <p>{d.name}, {d.reg}, {d.auto}<br />{d.licence}, {t("expiry")}: {d.expiry}</p>
-          {[["on", "enabled"], ["night", "pass"]].map(([key, label]) => (
-            <label key={key}>
-              <input type="checkbox" checked={d[key]} onChange={e => store.setDriver(d.reg, { [key]: e.target.checked })} />
-              {t(label)}
-            </label>
-          ))}
-        </div>
-      ))}
-      {rides.filter(r => r.complaint).map(r => (
-        <div key={r.id}>
-          <p>{r.id}, {r.reg}: {r.complaint}</p>
-          <button disabled={r.challan} onClick={() => store.setRide(r.id, { challan: true })}>{t("challan")}</button>
-        </div>
-      ))}
+      <div className="avatar">{ride.driver[0]}</div>
+      <pre>{text}</pre>
+      <div className="qr"><QRCodeSVG value={"https://anushadamblakar6128-boop.github.io/prepaid-auto/#ride=" + encodeURIComponent(text)} size={240} /></div>
+      <a href={"https://wa.me/?text=" + encodeURIComponent(text)} target="_blank" rel="noreferrer">{t("wa")}</a>
+      <button onClick={shareLocation}>{t("location")}</button>
+      <p><a href="tel:112">SOS 112</a></p>
+      {ride.status === "completed" && (
+        <>
+          <select value={rating} onChange={e => setRating(+e.target.value)}>
+            {[5, 4, 3, 2, 1].map(n => <option key={n}>{n}</option>)}
+          </select>
+          <textarea placeholder={t("complaint")} value={complaint} onChange={e => setComplaint(e.target.value)} />
+          <button onClick={rate}>{t("submit")}</button>
+        </>
+      )}
     </section>
   );
 }
