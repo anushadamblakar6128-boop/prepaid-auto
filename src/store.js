@@ -51,6 +51,8 @@ export function useStore() {
     setData(d => ({ ...d, [list]: d[list].map(x => (x[key] === id ? { ...x, ...change } : x)) }));
   return {
     data,
+    addRecord: r => setData(d => ({ ...d, records: [...(d.records || []).filter(x => r.kind !== "vehicle" || x.kind !== "vehicle" || x.reg !== r.reg), r] })),
+    setRecord: (id, status) => setData(d => ({ ...d, records: d.records.map(x => (x.id === id ? { ...x, status } : x)) })),
     addRide: r => setData(d => ({ ...d, rides: [...d.rides, r] })),
     addDriver: x => setData(d => ({ ...d, drivers: [...d.drivers, x] })),
     setPlaces: places => setData(d => ({ ...d, places })),

@@ -8,6 +8,7 @@ import Login from "./pages/Login.jsx";
 import Passenger from "./pages/Passenger.jsx";
 import Driver from "./pages/Driver.jsx";
 import { PublicInfo } from "./pages/Extras.jsx";
+import Compliance from "./pages/Compliance.jsx";
 import Admin from "./pages/Admin.jsx";
 
 const PAGES = { passenger: Passenger, driver: Driver };
@@ -45,10 +46,11 @@ export default function App() {
             <p><b>{user.name}</b>, {t(ROLES[user.role])}</p>
             <button onClick={auth.logout}>{t("Log out")}</button>
             <Page key={user.phone} store={store} t={t} user={user} auth={auth} role={user.role} />
+            <Compliance key={"c" + user.phone} store={store} user={user} />
             {office && <section className="stats">{list.map(([k, v]) => <div key={k}>{t(k)}<b>{v}</b></div>)}</section>}
           </>
         )}
-        {!SERVER && <PublicInfo drivers={store.data.drivers} />}
+        <PublicInfo drivers={SERVER ? store.data.registry || [] : store.data.drivers} />
         <section><h2>{t("vh")}</h2><p>{t("vision")}</p></section>
         <section><h2>{t("ah")}</h2><p>{t("about")}</p></section>
         <p className="center"><a href={"https://wa.me/?text=" + encodeURIComponent("Smart Auto Shivamogga: https://anushadamblakar6128-boop.github.io/prepaid-auto/")} target="_blank" rel="noreferrer">{t("Share this website on WhatsApp")}</a></p>

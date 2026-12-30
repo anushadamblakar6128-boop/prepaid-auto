@@ -17,7 +17,10 @@ const db = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8"))
   : { secret: randomBytes(32).toString("hex"), users: [], drivers: [], rides: [], rates: RATES, fee0: true, places: PLACES, alerts: [] };
 // Earlier versions added a ₹2 fee by default; remove it once
 if (!db.fee0) { if (db.rates.fee === 2) db.rates.fee = 0; db.fee0 = true; }
-const save = () => { writeFileSync(FILE + ".tmp", JSON.stringify(db)); renameSync(FILE + ".tmp", FILE); };
+// With PGPASSWORD set, data also goes to PostgreSQL. Without it, the JSON file works as before.
+const store = process.env.PGPASSWORD ? await (await import("./database.js")).connect(db) : null;
+console.log(store ? "Saving to PostgreSQL" : "Saving to server-data.json (no database password set)");
+const save = () => { writeFileSync(FILE + ".tmp", JSON.stringify(db)); renameSync(FILE + ".tmp", FILE); store?.(db); };
 const sessions = new Map(), failures = new Map();
 
 class Refused extends Error {}
@@ -115,7 +118,7 @@ const actions = {
       Object.assign(ride, { driverRating: change.driverRating, driverNote: text(change.driverNote, 500) });
     } else if (me.role === "passenger" && ride.phone === me.phone) {
       need(ride.status === "completed" && !ride.rating && [1, 2, 3, 4, 5].includes(change.rating));
-      Object.assign(ride, { rating: change.rating, complaint: text(change.complaint, 500) });
+      Object.assign(ride, { rating: change.rating, complaint: text(change.complaint, 500), category: text(change.category, 40) });
     } else if (change.inspected && ["staff3", "super"].includes(me.role)) {
       need(ride.complaint && !ride.outcome);
       Object.assign(ride, { inspected: true, note: text(change.note, 500) });
@@ -127,6 +130,21 @@ const actions = {
       need(change.outcome !== "Challan issued" || ride.challan);
       ride.outcome = change.outcome;
     } else need(false);
+  },
+  record(me, { record: r }) {
+    const kind = { driver: "vehicle", passenger: "grievance", police: "violation", super: "violation" }[me.role];
+    const photo = String(r.photo || "");
+    need(kind && text(r.text, 500) && (!photo || (photo.startsWith("data:image/jpeg;base64,") && photo.length < 200000)), "Check the form and photo");
+    db.records ||= [];
+    const auto = kind === "vehicle" ? db.drivers.find(d => d.reg === me.reg)?.auto : text(r.auto, 20).toUpperCase();
+    if (kind === "vehicle") db.records = db.records.filter(x => x.kind !== "vehicle" || x.reg !== me.reg);
+    db.records.push({ id: text(r.id, 30), kind, auto, reg: db.drivers.find(d => d.auto === auto)?.reg, type: text(r.type, 40), text: text(r.text, 500), photo,
+      by: me.name, phone: me.phone, status: kind === "violation" ? "Recorded" : "Submitted", time: new Date().toLocaleString("en-IN") });
+  },
+  recordStatus(me, { id, status }) {
+    const record = (db.records || []).find(x => x.id === id && x.kind === "grievance");
+    need(record && ["police", "super", "staff3"].includes(me.role) && ["Acknowledged", "Resolved"].includes(status));
+    record.status = status;
   },
   driver(me, { reg, change }) {
     const driver = db.drivers.find(d => d.reg === reg);
@@ -145,6 +163,14 @@ const actions = {
         if (me.role === "driver" && me.reg === reg && value === false) continue;
         need(staff("staff1") || me.role === "police");
         driver.on = value === true;
+        if (driver.on) driver.suspended = false;
+      } else if (key === "suspended") {
+        need(staff("staff1") || me.role === "police");
+        driver.suspended = value === true;
+        if (driver.suspended) driver.on = false;
+      } else if (key === "off") {
+        need(me.role === "driver" && me.reg === reg);
+        driver.off = value === true;
       } else if (key === "expiry") {
         need(staff("staff1") && /^\d{4}-\d\d-\d\d$/.test(value));
         driver.expiry = value;
@@ -162,9 +188,9 @@ const actions = {
     addDriver(driver);
   },
   rates(me, { rates }) {
-    const { rate, fee, night } = rates;
-    need(["staff2", "super"].includes(me.role) && rate > 0 && fee >= 0 && night >= 1);
-    db.rates = { rate: +rate, fee: +fee, night: +night };
+    const { rate, fee, night, min = 40 } = rates;
+    need(["staff2", "super"].includes(me.role) && rate > 0 && fee >= 0 && night >= 1 && min >= 0);
+    db.rates = { min: +min, rate: +rate, fee: +fee, night: +night };
   },
   places(me, { places }) {
     need(["staff2", "super"].includes(me.role) && Array.isArray(places) && places.length > 0 && places.length <= 100);
@@ -194,7 +220,8 @@ const actions = {
 
 // Each role receives only the information it needs
 function state(me) {
-  const base = { hasSuper: db.users.some(u => u.role === "super"), stats: stats(db), rates: db.rates, places: db.places };
+  const base = { hasSuper: db.users.some(u => u.role === "super"), stats: stats(db), rates: db.rates, places: db.places,
+    registry: db.drivers.map(({ reg, name, auto, expiry, permitExpiry, on, suspended }) => ({ reg, name, auto, expiry, permitExpiry, on, suspended })) };
   if (!me) return { ...base, me: null, users: [], drivers: [], rides: [], alerts: [] };
   const rider = me.role === "passenger", driver = me.role === "driver", officer = ["police", "super"].includes(me.role);
   // An OTP lasts one minute; the passenger's screen then receives a new one
@@ -212,6 +239,8 @@ function state(me) {
       if (driver) { const { rating, complaint, note, inspected, challan, outcome, ...own } = r; return { ...own, ...stars, sig: sign(r) }; }
       return { ...r, ...stars };
     });
+  const records = (db.records || []).filter(r => officer || (rider ? r.phone === me.phone : driver ? r.reg === me.reg && r.kind !== "grievance" : me.role === "staff3" ? r.kind === "grievance" : me.role === "staff1" && r.kind === "vehicle"));
+  Object.assign(base, { records, audit: officer ? (db.audit || []).slice(-30) : [] });
   const drivers = rider
     ? db.drivers.filter(d => rides.some(r => r.reg === d.reg && !r.rating)).map(d => ({ reg: d.reg, name: d.name, auto: d.auto, photo: d.photo, autoPhoto: d.autoPhoto, licence: d.licence, expiry: d.expiry, verified: d.on && current(d) }))
     : driver ? db.drivers.filter(d => d.reg === me.reg) : me.role === "staff3" ? [] : db.drivers;
@@ -254,6 +283,10 @@ const handle = async (req, res) => {
         need(url.pathname === "/api/action" && Object.hasOwn(actions, body.type));
         need(me, "Please log in again");
         await actions[body.type](me, body);
+        if (!["passenger", "driver"].includes(me.role)) {
+          const detail = JSON.stringify(body, (k, v) => (String(v).startsWith("data:") ? "photo" : v)).slice(0, 160);
+          db.audit = [...(db.audit || []), { time: new Date().toLocaleString("en-IN"), by: me.name, role: me.role, detail }].slice(-500);
+        }
       }
       save();
       return send(200, result);

@@ -52,6 +52,8 @@ export function useRemoteStore() {
   const data = useRemote() || { drivers: [], rides: [], places: [], alerts: [], rates: {} };
   return {
     data, stats: data.stats, free: data.free, nearby: data.nearby,
+    addRecord: record => act({ type: "record", record }),
+    setRecord: (id, status) => act({ type: "recordStatus", id, status }),
     addRide: r => act({ type: "book", a: r.a, b: r.b, to: r.to, method: r.method, shift: r.shift }),
     addDriver: driver => act({ type: "addDriver", driver }),
     setRates: rates => act({ type: "rates", rates }, s => ({ ...s, rates })),

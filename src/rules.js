@@ -12,12 +12,12 @@ export const fare = (km, shift, r = RATES) => Math.round(Math.max(km * r.rate, r
 
 // Local calendar date as YYYY-MM-DD, so a document stays valid for its whole last day
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export const current = d => d.expiry >= today() && (!d.permitExpiry || d.permitExpiry >= today());
+export const current = d => !d.suspended && d.expiry >= today() && (!d.permitExpiry || d.permitExpiry >= today());
 
 export const complaintStatus = r => r.outcome || (r.challan ? "Challan requested" : r.inspected ? "Inspected" : "Waiting for inspection");
 
 export const freeDrivers = (data, shift, online) =>
-  data.drivers.filter(d => online.includes(d.reg) && d.on && current(d) && (shift === "day" || d.night) &&
+  data.drivers.filter(d => online.includes(d.reg) && d.on && !d.off && current(d) && (shift === "day" || d.night) &&
     !data.rides.some(r => r.reg === d.reg && r.status !== "completed"));
 
 // A position older than 30 minutes is not trusted
