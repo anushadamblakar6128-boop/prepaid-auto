@@ -96,6 +96,9 @@ const actions = {
       need(ride.status === "booked" && !ride.accepted);
       if (change.declined) db.rides.splice(db.rides.indexOf(ride), 1);
       else Object.assign(ride, { accepted: true, otpAt: Date.now() });
+    } else if (me.role === "driver" && ride.reg === me.reg && change.arrived) {
+      need(ride.status === "booked" && ride.accepted);
+      ride.arrived = true;
     } else if (me.role === "driver" && ride.reg === me.reg && change.status) {
       const next = { booked: "started", started: "completed" }[ride.status];
       need(next && change.status === next);

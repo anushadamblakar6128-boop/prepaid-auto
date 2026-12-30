@@ -83,6 +83,7 @@ export default function Driver({ store, t, user }) {
             <RideMap ride={r} t={t} blocked={blocked} />
             {r.a && <a href={`https://www.google.com/maps/dir/?api=1&destination=${(r.status === "booked" ? r.a : r.b).join(",")}`} target="_blank" rel="noreferrer">{t("Open directions")}</a>}
             {r.atP && <a href={"https://maps.google.com/?q=" + r.atP.join(",")} target="_blank" rel="noreferrer">{t("Open passenger location")}</a>}
+            {r.status === "booked" && r.accepted && !r.arrived && <button onClick={() => store.setRide(r.id, { arrived: true })}>{t("I have arrived")}</button>}
             {r.status === "booked" && !r.accepted ? (
               <>
                 <button onClick={() => store.setRide(r.id, { accepted: true, otpAt: Date.now() })}>{t("Accept ride")}</button>

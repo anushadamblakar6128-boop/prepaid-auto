@@ -71,6 +71,9 @@ ${t("Fare")}: ₹${ride.fare}
 ${t("Paid by")}: ${t(ride.method || "Cash")}
 ${t(ride.status)}`}</pre>
       {ride.status === "booked" && !ride.accepted && <p role="status">{t("Waiting for the driver to accept")}</p>}
+      {ride.status === "booked" && ride.arrived && <p role="alert"><strong>{t("Your driver has arrived")}</strong></p>}
+      {ride.status === "started" && <p role="status">{t("Ride in progress")}</p>}
+      {ride.status === "completed" && <p role="status"><strong>{t("You have reached your destination")}</strong></p>}
       {ride.status === "booked" && ride.accepted && ride.otp && <p className="otp">{t("Tell this OTP to your driver")}<b>{ride.otp}</b>{t("Seconds left")}: {left}<br />
         <a href={"https://wa.me/?text=" + encodeURIComponent(`Smart Auto OTP: ${ride.otp} (${ride.auto}). Valid for ${left} seconds.`)} target="_blank" rel="noreferrer">{t("Share OTP on WhatsApp")}</a></p>}
       {verified ? <p><strong>✓ {t("Verified driver")}</strong><br />{t("Licence number")}: {driver.licence}<br />{t("Licence expiry")}: {driver.expiry}<br />{t("Match the face and auto number before you get in.")}</p>
