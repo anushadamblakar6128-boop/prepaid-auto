@@ -37,10 +37,6 @@ export default function Passenger({ store, t, user, auth }) {
   const stars = ride && (ride.driverStars || average(store.data.rides, "reg", ride.reg, "rating"));
   const text = ride && `Ride ${ride.id}\nDriver: ${ride.driver} (${ride.reg})\nAuto: ${ride.auto}\nTo: ${ride.to}\nFare: ₹${ride.fare}\nPaid by: ${ride.method || "Cash"}${driver ? `\nLicence: ${driver.licence} (valid to ${driver.expiry})\nVerified: ${verified ? "Yes" : "No"}` : ""}`;
 
-  const shareLocation = () => navigator.geolocation.getCurrentPosition(
-    p => window.location.assign("https://wa.me/?text=" + encodeURIComponent(`${text}\nMy location: https://maps.google.com/?q=${p.coords.latitude},${p.coords.longitude}`)),
-    () => alert(t("noloc"))
-  );
   const book = trip => {
     const near = store.free ? {} : findDriver(store.data, shift, online, trip.a);
     store.addRide({
@@ -85,7 +81,7 @@ ${t(ride.status)}`}</pre>
       <RideMap ride={ride} t={t} blocked={blocked} />
       <div className="qr"><QRCodeSVG value={SERVER ? `${window.location.origin}/#v=${ride.id}.${ride.sig}` : "https://anushadamblakar6128-boop.github.io/prepaid-auto/#ride=" + encodeURIComponent(text)} size={240} /></div>
       <a href={"https://wa.me/?text=" + encodeURIComponent(text)} target="_blank" rel="noreferrer">{t("wa")}</a>
-      <button onClick={shareLocation}>{t("location")}</button>
+      <a href={"https://wa.me/?text=" + encodeURIComponent(`${text}\nMy location: https://maps.google.com/?q=${(ride.atP || ride.a || []).join(",")}`)} target="_blank" rel="noreferrer">{t("location")}</a>
       <SOS store={store} t={t} user={user} ride={ride} />
       {ride.status === "completed" && (
         <>
