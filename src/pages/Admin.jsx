@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Reports } from "./Extras.jsx";
 import Accounts from "./Accounts.jsx";
 import Fares from "./Fares.jsx";
 import MapView from "./MapView.jsx";
@@ -22,7 +23,7 @@ export default function Admin({ store, t, auth, role }) {
   const can = name => CAN[role].includes(name);
   const taken = drivers.some(d => d.auto === form.auto.trim().toUpperCase() || d.licence === form.licence.trim().toUpperCase());
   const ready = Object.values(form).every(v => v.trim()) && !taken;
-  const toggles = [can("verify") && ["on", "enabled"], can("permits") && ["night", "pass"]].filter(Boolean);
+  const toggles = [can("verify") && ["on", "enabled"], can("verify") && ["suspended", "Suspended"], can("permits") && ["night", "pass"]].filter(Boolean);
   const complaints = rides.filter(r => r.complaint || r.driverNote);
 
   const add = () => {
@@ -61,6 +62,7 @@ export default function Admin({ store, t, auth, role }) {
           ))}
         </section>
       )}
+      {can("sos") && <Reports drivers={drivers} rides={rides} />}
       {can("fares") && <Fares store={store} t={t} />}
       {can("add") && (
         <section>
@@ -99,7 +101,7 @@ export default function Admin({ store, t, auth, role }) {
               )}
               {toggles.map(([key, label]) => (
                 <label key={key}>
-                  <input type="checkbox" checked={d[key]} onChange={e => store.setDriver(d.reg, { [key]: e.target.checked })} />
+                  <input type="checkbox" checked={!!d[key]} onChange={e => store.setDriver(d.reg, { [key]: e.target.checked, ...(e.target.checked && key === "on" ? { suspended: false } : {}), ...(e.target.checked && key === "suspended" ? { on: false } : {}) })} />
                   {t(label)}
                 </label>
               ))}
@@ -113,7 +115,7 @@ export default function Admin({ store, t, auth, role }) {
           {complaints.length === 0 && <p>{t("No complaints")}</p>}
           {complaints.map(r => (
             <div key={r.id} className="item">
-              <p>{r.id}, {r.reg}, {r.auto}: {r.complaint}
+              <p>{r.complaint && <><b>C-{r.id.slice(1)} {r.category}</b><br /></>}{r.id}, {r.reg}, {r.auto}: {r.complaint}
                 {r.driverNote && <><br />{t("Driver report")} ({r.passenger}, {r.phone}): {r.driverNote}</>}<br />{r.complaint && <b>{t(complaintStatus(r))}</b>}
                 {r.note && <><br />{t("Inspection note")}: {r.note}</>}</p>
               {can("inspect") && r.complaint && !r.inspected && !r.outcome && (

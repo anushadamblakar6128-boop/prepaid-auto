@@ -7,6 +7,7 @@ import { SERVER, useRemoteStore, useRemoteAuth } from "./remote.js";
 import Login from "./pages/Login.jsx";
 import Passenger from "./pages/Passenger.jsx";
 import Driver from "./pages/Driver.jsx";
+import { PublicInfo } from "./pages/Extras.jsx";
 import Admin from "./pages/Admin.jsx";
 
 const PAGES = { passenger: Passenger, driver: Driver };
@@ -47,6 +48,7 @@ export default function App() {
             {office && <section className="stats">{list.map(([k, v]) => <div key={k}>{t(k)}<b>{v}</b></div>)}</section>}
           </>
         )}
+        {!SERVER && <PublicInfo drivers={store.data.drivers} />}
         <section><h2>{t("vh")}</h2><p>{t("vision")}</p></section>
         <section><h2>{t("ah")}</h2><p>{t("about")}</p></section>
         <p className="center"><a href={"https://wa.me/?text=" + encodeURIComponent("Smart Auto Shivamogga: https://anushadamblakar6128-boop.github.io/prepaid-auto/")} target="_blank" rel="noreferrer">{t("Share this website on WhatsApp")}</a></p>

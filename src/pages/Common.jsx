@@ -43,7 +43,8 @@ export function History({ rides, t }) {
       {[...rides].reverse().map(r => (
         <p key={r.id} className="item">
           {r.id}: {t(r.to)}, ₹{r.fare}<br />{r.auto}, {r.driver}<br />{t(r.status)}
-          {r.complaint && <><br />{t("Complaint")}: {t(complaintStatus(r))}</>}
+          {r.status === "completed" && <><br />Receipt: {r.km} km, {r.shift === "night" ? "night rate" : "day rate"}, {r.method || "Cash"}, total ₹{r.fare}</>}
+          {r.complaint && <><br />C-{r.id.slice(1)} {r.category}<br />{t("Complaint")}: {t(complaintStatus(r))}</>}
         </p>
       ))}
     </section>

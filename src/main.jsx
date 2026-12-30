@@ -4,11 +4,11 @@ import App from "./App.jsx";
 import "./styles.css";
 import { translate, savedLang } from "./text.js";
 
-function Verify({ details }) {
+function Verify({ details, title = "Ride verification" }) {
   const t = translate(savedLang());
   return (
     <main>
-      <h1>{t("Ride verification")}</h1>
+      <h1>{t(title)}</h1>
       <section>
         <pre>{details}</pre>
         <a href={"https://wa.me/?text=" + encodeURIComponent("Complaint\n" + details)}>{t("Report a problem on WhatsApp")}</a>
@@ -45,6 +45,7 @@ function Signed({ code }) {
 const hash = window.location.hash;
 const page = hash.startsWith("#v=") ? <Signed code={hash.slice(3)} /> : hash.startsWith("#ride=")
   ? <Verify details={decodeURIComponent(hash.slice(6))} />
+  : hash.startsWith("#driver=") ? <Verify title="Driver verification" details={decodeURIComponent(hash.slice(8))} />
   : <App />;
 
 createRoot(document.getElementById("root")).render(page);

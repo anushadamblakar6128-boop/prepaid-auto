@@ -1,13 +1,13 @@
 import { useState } from "react";
 
-const LABELS = { rate: "Rupees per km", night: "Night multiplier" };
+const LABELS = { rate: "Rupees per km", min: "Minimum fare", night: "Night multiplier" };
 
 export default function Fares({ store, t }) {
-  const [form, setForm] = useState(store.data.rates);
+  const [form, setForm] = useState({ min: 40, ...store.data.rates });
   const [saved, setSaved] = useState(false);
   const valid = +form.rate > 0 && form.fee !== "" && +form.fee >= 0 && +form.night >= 1;
   const save = () => {
-    store.setRates({ rate: +form.rate, fee: +form.fee, night: +form.night });
+    store.setRates({ rate: +form.rate, min: +form.min, fee: +form.fee, night: +form.night });
     setSaved(true);
   };
 

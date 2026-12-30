@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { findDriver, isNight, average, current, otpLeft } from "../rules.js";
 import Booking from "./Booking.jsx";
+import { CATEGORIES } from "./Extras.jsx";
 import { useShare, RideMap } from "./Live.jsx";
 import { SERVER } from "../remote.js";
 import { Safety, Photos, SOS, History } from "./Common.jsx";
@@ -19,6 +20,7 @@ export default function Passenger({ store, t, user, auth }) {
     const timer = setInterval(() => setTick(n => n + 1), 1000);
     return () => clearInterval(timer);
   }, []);
+  const [category, setCategory] = useState(CATEGORIES[0]);
   const [rating, setRating] = useState(5);
   const [complaint, setComplaint] = useState("");
   const mine = store.data.rides.filter(r => r.phone === user.phone);
@@ -46,7 +48,7 @@ export default function Passenger({ store, t, user, auth }) {
     });
   };
   const rate = () => {
-    store.setRide(ride.id, { rating, complaint });
+    store.setRide(ride.id, { rating, complaint, category: complaint.trim() ? category : "" });
     setComplaint("");
   };
 
@@ -90,6 +92,9 @@ ${t(ride.status)}`}</pre>
         <>
           <select value={rating} onChange={e => setRating(+e.target.value)}>
             {[5, 4, 3, 2, 1].map(n => <option key={n}>{n}</option>)}
+          </select>
+          <select aria-label="Complaint type" value={category} onChange={e => setCategory(e.target.value)}>
+            {CATEGORIES.map(c => <option key={c}>{c}</option>)}
           </select>
           <textarea placeholder={t("complaint")} value={complaint} onChange={e => setComplaint(e.target.value)} />
           <button onClick={rate}>{t("submit")}</button>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { shrink } from "../photo.js";
 import { current, average, otpLeft } from "../rules.js";
+import { DriverQR } from "./Extras.jsx";
 import { useShare, RideMap } from "./Live.jsx";
 import { Safety, Photos, Expiry, SOS, History } from "./Common.jsx";
 
@@ -63,6 +64,7 @@ export default function Driver({ store, t, user }) {
         <p role="status">{!current(me) ? t("A document has expired. Contact the office.") :
           me.on ? t("Verified: you can receive rides") : t("Waiting for document verification")}</p>
         <Photos driver={me} t={t} />
+        <DriverQR d={me} />
         <p>{t("Your rating")}: {myStars ? `${myStars} ★` : t("New")}</p>
         <label><input type="checkbox" checked={sharing} onChange={e => setSharing(e.target.checked)} />{t("Share my location to get rides")}</label>
         {sharing && denied && <p role="alert">{t("Live location is off on this phone")}</p>}
